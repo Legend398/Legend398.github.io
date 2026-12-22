@@ -1,890 +1,564 @@
-import { chromium, expect, test, type Locator, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { about, certificates, contact, credits, enlab, profile, projects, type Project } from "../lib/portfolio";
+import {
+  casePages, expect, expectNoSidewaysScroll, filmIs, forgive, hardToRead, linesOf, missingPictures, notIn, nowhere, openStills, openUnlit,
+  pages, pretendCard, printedOver, readThrough, scrollThrough, sizes, smallTargets, stayHere, stopsOf, tabThrough, test, watch,
+} from "./site";
 
-const projectSlugs = ["loop-engineering", "stocklane", "credit-risk-explorer"] as const;
-
-const projectPipelines = {
-  "loop-engineering": [
-    "Start the task",
-    "Save the plan",
-    "Implement",
-    "Run fresh checks",
-    "Independent check",
-    "Finish",
+const words = {
+  home: [
+    profile.name, profile.intro,
+    ...projects.flatMap((project) => [
+      project.title, project.line, project.claim, project.pitch ?? project.summary, `${project.kind}, ${project.date.replace(/^Since/, "since")}`, project.ranking?.text ?? "", project.shot?.caption ?? "", project.ending?.caption ?? "", ...(project.ending?.session ?? []).map(([, text]) => text),
+      ...(project.captions ?? []).map((caption) => caption.text),
+    ]),
+    about.heading, about.body, ...[...about.captions.storm, ...about.captions.window].map((caption) => caption.text), about.degree, about.tools, about.also,
+    enlab.title, enlab.kind, enlab.line, enlab.role, ...enlab.body,
+    ...certificates.flatMap((course) => [course.title, `${course.issuer}, ${course.date}`]),
+    contact.heading, contact.body, profile.email, credits.ridge,
   ],
-  stocklane: [
-    "Receive the order",
-    "Validate every line",
-    "Reserve together",
-    "Show reserved state",
-    "Fulfil or cancel",
+  study: (project: Project) => [
+    project.title, project.summary, project.part, project.date, (project.stack ?? project.connects ?? []).join(", "),
+    project.problem.statement, project.problem.detail, project.solution.statement, project.solution.detail,
+    ...(project.run ? [project.run.title, project.run.statement, ...project.run.session.map(([, text]) => text), project.run.detail] : []),
+    ...project.steps.flatMap((step) => [step.title, step.detail, step.command ?? "", step.reply ?? "", step.otherwise ?? ""]),
+    ...project.built.flatMap((part) => [part.title, part.body]),
+    project.results.statement, ...(project.results.figures ?? []).flatMap((figure) => [figure.value, figure.label]), ...project.results.list,
+    ...project.screens.map((screen) => screen.caption ?? ""), project.origin?.name ?? "", project.data?.name ?? "",
   ],
-  "credit-risk-explorer": [
-    "Collect 8 inputs",
-    "Validate values",
-    "Apply preprocessing",
-    "Run XGBoost",
-    "Explain the output",
-  ],
-} as const;
+};
+const wordsFor = (path: string) => (path === "/" ? words.home : words.study(projects[casePages.indexOf(path)]));
 
-const projectPipelineVariants = {
-  "loop-engineering": "loop-control",
-  stocklane: "atomic-transaction",
-  "credit-risk-explorer": "model-inference",
-} as const;
+/** The list of work under the name. */
+const index = (page: Page) => page.getByRole("heading", { name: "Work", exact: true }).locator("xpath=..").getByRole("link");
 
-const projectEvidenceImages = {
-  "loop-engineering": /loop-engineering-system\.svg/,
-  stocklane: /stocklane-order\.png/,
-  "credit-risk-explorer": /credit-risk-result\.png/,
-} as const;
+// ---- every page ----------------------------------------------------------------------------------------------------
 
-const projectPrimaryImages = {
-  "loop-engineering": /loop-engineering-showcase\.jpeg/,
-  stocklane: /stocklane\.png/,
-  "credit-risk-explorer": /credit-risk-dashboard-current\.png/,
-} as const;
+for (const path of pages) {
+  test(`${path} loads whole, with its pictures and its headings in order`, async ({ page }) => {
+    const answer = await openStills(page, path);
+    expect(answer?.status()).toBe(200);
+    await expect(page).toHaveTitle(/Himanshu Kumar/);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await scrollThrough(page);
+    expect(await missingPictures(page), "pictures that did not arrive").toEqual([]);
 
-async function expectLoadedImages(page: Page) {
-  const images = page.locator("[data-project-primary]");
-  await expect(images).toHaveCount(4);
+    // a still only stands in for a scene. Every other picture says what it shows
+    const silent = await page.locator("img").evaluateAll((images) => images.filter((image) => !image.closest(".still") && !image.getAttribute("alt")?.trim()).map((image) => image.getAttribute("src")));
+    expect(silent, "pictures without a description").toEqual([]);
 
-  for (let index = 0; index < 4; index += 1) {
-    const image = images.nth(index);
-    await image.scrollIntoViewIfNeeded();
-    await expect(image).toBeVisible();
-    await expect.poll(() => image.evaluate((element) => {
-      const candidate = element as HTMLImageElement;
-      return candidate.complete && candidate.naturalWidth > 0 && candidate.naturalHeight > 0;
-    })).toBe(true);
-  }
-}
-
-async function expectDecodedImage(image: Locator) {
-  await image.scrollIntoViewIfNeeded();
-  await expect(image).toBeVisible();
-  await expect.poll(() => image.evaluate((element) => {
-    const candidate = element as HTMLImageElement;
-    return candidate.complete && candidate.naturalWidth > 0 && candidate.naturalHeight > 0;
-  })).toBe(true);
-}
-
-async function expectNoHorizontalOverflow(page: Page) {
-  const dimensions = await page.evaluate(() => ({
-    pageWidth: document.documentElement.scrollWidth,
-    viewportWidth: document.documentElement.clientWidth,
-  }));
-  expect(dimensions.pageWidth).toBeLessThanOrEqual(dimensions.viewportWidth + 1);
-}
-
-async function measureImageDifference(page: Page, before: Buffer, after: Buffer) {
-  return page.evaluate(async ({ beforeSource, afterSource }) => {
-    const decode = (source: string) => new Promise<ImageData>((resolve, reject) => {
-      const image = new Image();
-      image.onload = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        const context = canvas.getContext("2d", { willReadFrequently: true });
-        if (!context) {
-          reject(new Error("Could not create an image comparison context."));
-          return;
-        }
-        context.drawImage(image, 0, 0);
-        resolve(context.getImageData(0, 0, canvas.width, canvas.height));
-      };
-      image.onerror = () => reject(new Error("Could not decode a comparison image."));
-      image.src = source;
+    const levels = await page.locator("h1, h2, h3, h4, h5, h6").evaluateAll((headings) => headings.map((heading) => Number(heading.tagName[1])));
+    expect(levels[0], "the first heading is the title").toBe(1);
+    expect(levels.filter((level) => level === 1), "there is one title").toHaveLength(1);
+    levels.forEach((level, i) => {
+      if (i > 0) expect(level, `heading ${i + 1} is at most one level below the one before it`).toBeLessThanOrEqual(levels[i - 1] + 1);
     });
-
-    const [first, second] = await Promise.all([
-      decode(beforeSource),
-      decode(afterSource),
-    ]);
-    if (first.data.length !== second.data.length) {
-      throw new Error("Comparison images have different dimensions.");
-    }
-
-    let changedPixels = 0;
-    let totalDelta = 0;
-    const pixelCount = first.data.length / 4;
-    for (let offset = 0; offset < first.data.length; offset += 4) {
-      const delta = Math.max(
-        Math.abs(first.data[offset] - second.data[offset]),
-        Math.abs(first.data[offset + 1] - second.data[offset + 1]),
-        Math.abs(first.data[offset + 2] - second.data[offset + 2]),
-      );
-      totalDelta += delta;
-      if (delta >= 8) changedPixels += 1;
-    }
-
-    return {
-      changedRatio: changedPixels / pixelCount,
-      meanDelta: totalDelta / pixelCount,
-    };
-  }, {
-    beforeSource: `data:image/png;base64,${before.toString("base64")}`,
-    afterSource: `data:image/png;base64,${after.toString("base64")}`,
+    await expect(page.getByRole("main")).toHaveCount(1);
+    await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(1);
   });
 }
 
-async function expectBoxInsideViewport(locator: Locator, viewport: { width: number; height: number }) {
-  const box = await locator.boundingBox();
-  expect(box).not.toBeNull();
-  if (!box) return;
-  expect(box.x).toBeGreaterThanOrEqual(-1);
-  expect(box.y).toBeGreaterThanOrEqual(-1);
-  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
-  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
-}
+test("the home page says who this is, what they do and how to reach them", async ({ page }) => {
+  await openStills(page, "/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Himanshu Kumar");
+  await expect(page.getByText("Software engineer and founder of DVIndex, an AI data engineer. Open to roles.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: contact.heading })).toBeVisible();
+  await expect(page.getByRole("link", { name: "hk270941@gmail.com" })).toHaveAttribute("href", "mailto:hk270941@gmail.com");
+  await expect(page.getByRole("link", { name: /^LinkedIn/ })).toHaveAttribute("href", "https://www.linkedin.com/in/himanshu-kumar70");
+  await expect(page.getByRole("link", { name: /^GitHub/ })).toHaveAttribute("href", "https://github.com/Legend398");
+});
 
-function boxesOverlap(
-  first: { x: number; y: number; width: number; height: number },
-  second: { x: number; y: number; width: number; height: number },
-) {
-  return first.x < second.x + second.width
-    && first.x + first.width > second.x
-    && first.y < second.y + second.height
-    && first.y + first.height > second.y;
-}
+for (const [name, open] of [["as stills", openStills], ["while the film loads", openUnlit]] as const) test(`the first screen ${name} has the name, the line under it and both ways on`, async ({ page }) => {
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await open(page, "/");
+    for (const part of [
+      page.getByRole("heading", { level: 1 }),
+      page.getByText(profile.intro),
+      page.getByRole("link", { name: "See the work" }),
+      page.getByRole("main").getByRole("link", { name: /^Résumé/ }).first(),
+    ]) await expect(part).toBeInViewport({ ratio: 1 });
+  }
+});
 
-async function movePointerToGlassWord(page: Page, stage: Locator) {
-  const box = await stage.boundingBox();
-  expect(box).not.toBeNull();
-  if (!box) throw new Error("The sculpted glass stage has no layout box.");
+test("the résumé link gives the PDF", async ({ page, request }) => {
+  await openStills(page, "/");
+  const links = page.getByRole("link", { name: /Résumé/ });
+  await expect(links).toHaveCount(3);
+  for (const link of await links.all()) await expect(link).toHaveAttribute("href", "/Himanshu-Kumar-Resume-2026.pdf");
+  const answer = await request.get("/Himanshu-Kumar-Resume-2026.pdf");
+  expect(answer.status()).toBe(200);
+  expect(answer.headers()["content-type"]).toBe("application/pdf");
+  const file = await answer.body();
+  expect(file.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(file.byteLength).toBeGreaterThan(50_000);
+});
 
-  for (const yRatio of [0.42, 0.5, 0.58, 0.66]) {
-    for (const xRatio of [0.35, 0.45, 0.55, 0.65, 0.75]) {
-      await page.mouse.move(box.x + box.width * xRatio, box.y + box.height * yRatio);
-      await page.waitForTimeout(90);
-      if (await stage.getAttribute("data-pointer-contact") === "true") {
-        return { x: box.x + box.width * xRatio, y: box.y + box.height * yRatio };
-      }
+// a link from a social network often adds a query to the address
+for (const from of ["/", "/?utm_source=linkedin", "/work/stocklane/"]) {
+  test(`from ${from} the menu leads to the work, the introduction and the contact details, as often as it is used`, async ({ page }) => {
+    const menu = page.getByRole("navigation", { name: "Main" });
+    for (const [link, arrival] of [
+      ["Work", index(page).first()],
+      ["About", page.getByRole("heading", { name: about.heading })],
+      ["Contact", page.getByRole("heading", { name: contact.heading })],
+    ] as const) {
+      await openStills(page, from);
+      await menu.getByRole("link", { name: link, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`^[^#]*/(\\?utm_source=linkedin)?#${link.toLowerCase()}$`));
+      await expect.soft(arrival, `${link}, the first time`).toBeInViewport();
+      // read on, then press it again
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+      await menu.getByRole("link", { name: link, exact: true }).click();
+      await expect.soft(arrival, `${link}, again from further down`).toBeInViewport();
     }
-  }
-
-  throw new Error("Could not find a direct pointer hit on the sculpted glass word.");
+  });
 }
 
-test("homepage explains Himanshu's work in plain language", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  page.on("pageerror", (error) => errors.push(error.message));
-
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-
-  await expect(page).toHaveTitle(/Himanshu Kumar/);
-  await expect(page.getByText(/Software,\s*Agentic AI & Data/).first()).toBeVisible();
-  await expect(page.getByRole("heading", {
-    level: 1,
-    name: "Software, AI agents & data products.",
-  })).toBeVisible();
-  await expect(page.getByText(/dependable software systems, agentic developer tools, and machine-learning applications/i)).toBeVisible();
-  await expect(page.getByText("I build software with craft & proof.", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Open to thoughtful engineering work." })).toBeVisible();
-  await expect(page.getByText("Have a useful product to build?", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Loop Engineering" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Stocklane" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Credit Risk Explorer" })).toBeVisible();
-  await expect(page.getByText(/full[- ]stack/i)).toHaveCount(0);
-  await expect(page.getByText(/Pulsewatch/i)).toHaveCount(0);
-  await expect(page.getByText("Recognition & education", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Winner · LPU Innotek 2026", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Featured by LPU", { exact: true })).toHaveCount(0);
-  await expect(page.locator("#certifications")).toHaveCount(1);
-  const resumeDownload = page.getByRole("link", { name: "Download résumé", exact: true }).first();
-  await expect(resumeDownload).toBeVisible();
-  await expect(resumeDownload).toHaveAttribute("download", "");
-  await expect(resumeDownload).toHaveAttribute(
-    "href",
-    "/Himanshu-Kumar-Resume-2026.pdf",
-  );
-  expect(errors).toEqual([]);
-});
-
-test("reduced motion presents the particle HELLO as a polished static fallback", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-
-  const glassForm = page.locator('[data-v8-hero] [data-glass-stage]');
-  await expect(glassForm).toBeVisible();
-  await expect(glassForm).toHaveAttribute("data-glass-word", "HELLO");
-  await expect(glassForm).toHaveAttribute("data-scene-mode", "fallback");
-  await expect(glassForm).toHaveAttribute("data-render-state", "ready");
-  await expect(glassForm).toHaveAttribute("data-active-ripples", "0");
-  await expect(glassForm.locator("canvas")).toBeHidden();
-  const fallback = glassForm.locator("[data-glass-fallback]");
-  await expect(fallback).toBeVisible();
-  await expect(fallback.locator("img")).toHaveAttribute("src", "/model/hello-particles.svg");
-});
-
-test("homepage uses real project images and removes obsolete showcase UI", async ({ page }) => {
-  await page.setViewportSize({ width: 1_440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-
-  await expectLoadedImages(page);
-  await expect(page.locator("[data-project-secondary]")).toHaveCount(0);
-  await expect(page.locator(".systemsInterlude")).toHaveCount(0);
-  await expect(page.locator(".finaleExperience, [data-finale-mode]")).toHaveCount(0);
-  await expect(page.locator(".homeProject .creditMock, .homeProject .creditShelfVisual")).toHaveCount(0);
-  await expect(page.locator("[data-site-pointer-trail]")).toHaveCount(0);
-});
-
-test("mobile homepage loads all project images without horizontal overflow", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.locator("[data-profile-card]")).toBeVisible();
-  await expectLoadedImages(page);
-  await expectNoHorizontalOverflow(page);
-});
-
-test("About uses the requested profile card settings on mobile", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-
-  const about = page.locator("#about");
-  await about.scrollIntoViewIfNeeded();
-  const profileCard = about.locator("[data-profile-card]");
-
-  await expect(profileCard).toBeVisible();
-  await expect(profileCard.locator("[data-profile-behind-glow]")).toHaveCount(1);
-  await expect(profileCard.locator("[data-profile-user-info]")).toHaveCount(1);
-  await expect(profileCard.locator("[data-profile-icon-pattern]")).toHaveCount(0);
-  await expect(profileCard.getByRole("link", { name: /Email, contact Himanshu Kumar/i })).toHaveAttribute(
-    "href",
-    "mailto:hk270941@gmail.com",
-  );
-  await expectNoHorizontalOverflow(page);
-});
-
-test("profile ripple mounts only while the About card is visible", async ({ page }) => {
-  await page.setViewportSize({ width: 1_440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-
-  const ripple = page.locator("[data-ripple-distortion]");
-  await expect(ripple).toHaveCount(0);
-  await page.locator("#about").scrollIntoViewIfNeeded();
-  await expect(ripple).toHaveCount(1);
-  await expect(ripple.locator("canvas")).toHaveCount(1);
-  await page.locator("#work").scrollIntoViewIfNeeded();
-  await expect(ripple).toHaveCount(0);
-});
-
-test("hero waits for its original model and falls back if the download fails", async ({ page }) => {
-  let releaseModelRequest: (() => void) | undefined;
-  await page.route("**/model/hello-particles.bin", async (route) => {
-    await new Promise<void>((resolve) => {
-      releaseModelRequest = resolve;
-    });
-    await route.abort();
-  });
-  await page.setViewportSize({ width: 1_440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-
-  try {
-    const glass = page.locator('[data-v8-hero] [data-glass-stage]');
-    await expect(glass).toHaveAttribute("data-render-state", "loading");
-    await expect(glass).toHaveAttribute("data-model-source", "loading");
-    await expect(glass).toHaveAttribute("data-renderer", "webgl");
-    await expect(glass).toHaveAttribute("data-scene-mode", "webgl");
-    await expect(page.getByRole("status", { name: "Loading portfolio" })).toBeVisible();
-
-    releaseModelRequest?.();
-    await expect(glass).toHaveAttribute("data-model-source", "failed");
-    await expect(glass).toHaveAttribute("data-model-state", "failed");
-    await expect(glass).toHaveAttribute("data-render-state", "ready");
-    await expect(glass).toHaveAttribute("data-scene-mode", "fallback");
-    await expect(glass.locator("[data-glass-fallback]")).toBeVisible();
-    await expect(page.getByRole("status", { name: "Loading portfolio" })).toBeHidden();
-  } finally {
-    releaseModelRequest?.();
+test("the list of work leads to every project, and from there to its case study", async ({ page }) => {
+  await openStills(page, "/");
+  await expect(index(page).locator("strong")).toHaveText(["DVIndex", "Enlab", "Loop Engineering", "Stocklane", "Credit Risk Explorer"]);
+  for (const link of await index(page).all()) {
+    const target = await link.getAttribute("href"), title = await link.locator("strong").innerText();
+    await link.click();
+    const place = page.locator(target!);
+    await expect(place).toBeInViewport();
+    await expect(place.getByRole("heading", { name: title })).toBeInViewport();
   }
-});
-
-test("slow sticker textures do not block the particle WebGL hero", async ({ page }) => {
-  let releaseStickerRequests: (() => void) | undefined;
-  const stickerGate = new Promise<void>((resolve) => {
-    releaseStickerRequests = resolve;
-  });
-  await page.route("**/sticker_img/original/*.png", async (route) => {
-    await stickerGate;
-    await route.abort();
-  });
-  await page.setViewportSize({ width: 1_440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-
-  try {
-    const glass = page.locator('[data-v8-hero] [data-glass-stage]');
-    await expect(glass).toHaveAttribute("data-render-state", "ready");
-    await expect(glass).toHaveAttribute("data-model-source", "hello-particles");
-    await expect(glass).toHaveAttribute("data-renderer", "webgl");
-    await expect(glass).toHaveAttribute("data-postfx-profile", "multiscale-temporal-optical");
-    await expect(glass).toHaveAttribute("data-sticker-state", "loading");
-    await expect(page.getByRole("status", { name: "Loading portfolio" })).toHaveCount(0);
-  } finally {
-    releaseStickerRequests?.();
-  }
-});
-
-test("the first three sticker textures start falling while the rest continue streaming", async ({ page }) => {
-  const firstStickerBatch = [
-    "holographic-floppy-comet.png",
-    "warped-404.png",
-    "printed-naughty-ghost.png",
-  ];
-  let releaseRemainingStickers: (() => void) | undefined;
-  const remainingStickerGate = new Promise<void>((resolve) => {
-    releaseRemainingStickers = resolve;
-  });
-
-  await page.route("**/sticker_img/original/*.png", async (route) => {
-    if (firstStickerBatch.some((name) => route.request().url().endsWith(name))) {
-      await route.continue();
-      return;
-    }
-    await remainingStickerGate;
-    await route.continue();
-  });
-  await page.setViewportSize({ width: 1_440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-
-  try {
-    const glass = page.locator('[data-v8-hero] [data-glass-stage]');
-    await expect(glass).toHaveAttribute("data-render-state", "ready");
-    await expect(glass).toHaveAttribute("data-model-source", "hello-particles");
-    await expect(glass).toHaveAttribute("data-stickers-loaded", "3");
-    await expect(glass).toHaveAttribute("data-active-stickers", "3");
-    await expect(glass).toHaveAttribute("data-sticker-state", "streaming");
-
-    releaseRemainingStickers?.();
-    await expect(glass).toHaveAttribute("data-stickers-loaded", "14");
-    await expect(glass).toHaveAttribute("data-active-stickers", "14");
-    await expect(glass).toHaveAttribute("data-sticker-state", "falling");
-  } finally {
-    releaseRemainingStickers?.();
-  }
-});
-
-test("the particle hero never requests a retired reference model", async ({ page }) => {
-  const modelRequests: string[] = [];
-  page.on("request", request => {
-    if (/\.(gltf|glb|bin)(?:\?|$)/.test(request.url())) modelRequests.push(request.url());
-  });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-  const glass = page.locator('[data-v8-hero] [data-glass-stage]');
-  await expect(glass).toHaveAttribute("data-model-source", "hello-particles");
-  await expect(glass).toHaveAttribute("data-render-state", "ready");
-  expect(modelRequests.length).toBeGreaterThan(0);
-  expect(modelRequests.every(url => url.endsWith("/model/hello-particles.bin"))).toBe(true);
-});
-test("hero shows its particle fallback without JavaScript or a loading screen", async ({ browser }) => {
-  const context = await browser.newContext({
-    baseURL: "http://127.0.0.1:3200",
-    javaScriptEnabled: false,
-    viewport: { width: 1_440, height: 900 },
-  });
-  const page = await context.newPage();
-
-  try {
+  for (const project of projects) {
     await page.goto("/");
-    const glass = page.locator('[data-v8-hero] [data-glass-stage]');
-    const fallback = glass.locator("[data-glass-fallback]");
-
-    await expect(fallback).toBeVisible();
-    await expect(glass.locator(".sceneLoader")).toHaveCount(0);
-  } finally {
-    await context.close();
+    await page.getByRole("link", { name: `Read the ${project.title} case study` }).first().click();
+    await expect(page).toHaveURL(`/work/${project.slug}/`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(project.title);
   }
 });
 
-test("v8 hero keeps its particle volume ready and sharp while idle", async ({ page }) => {
-  await page.setViewportSize({ width: 1_440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-
-  const glass = page.locator('[data-v8-hero] [data-glass-stage]');
-  await expect(glass).toHaveAttribute("data-glass-word", "HELLO");
-  await expect(glass).toHaveAttribute("data-model-source", "hello-particles");
-  await expect(glass).toHaveAttribute("data-scene-mode", "webgl");
-  await expect(glass).toHaveAttribute("data-render-state", "ready");
-  await expect(glass).toHaveAttribute("data-shimmer-state", "animated");
-  await expect(glass).toHaveAttribute("data-sticker-count", "14");
-  await expect(glass).toHaveAttribute("data-sticker-state", "falling");
-  await expect(glass).toHaveAttribute("data-active-ripples", "0");
-  const canvas = glass.locator("canvas");
-  await expect(canvas).toBeVisible();
-
-  const backingStore = await canvas.evaluate((element) => {
-    const target = element as HTMLCanvasElement;
-    return {
-      cssHeight: target.clientHeight,
-      cssWidth: target.clientWidth,
-      pixelHeight: target.height,
-      pixelWidth: target.width,
-    };
+for (const [way, steps] of [
+  ["scrolling", []],
+  ["the list of work", ["See the work", /^Stocklane/]],
+] as const) {
+  test(`after a case study found by ${way}, Back leads to the same place`, async ({ page }) => {
+    await openStills(page, "/");
+    for (const step of steps) await page.getByRole("main").getByRole("link", { name: step }).first().click();
+    const link = page.getByRole("link", { name: "Read the Stocklane case study" }).first();
+    await link.scrollIntoViewIfNeeded();
+    await link.click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Stocklane");
+    await page.goBack();
+    await expect(page).toHaveURL(steps.length ? "/#stocklane" : "/");
+    await expect(page.getByRole("heading", { level: 1 }), "the page changes with the address").toHaveText(profile.name);
+    await expect(link).toBeInViewport();
   });
-  expect(backingStore.pixelWidth).toBeGreaterThanOrEqual(backingStore.cssWidth);
-  expect(backingStore.pixelHeight).toBeGreaterThanOrEqual(backingStore.cssHeight);
-  const firstMotionTick = Number(await glass.getAttribute("data-motion-tick"));
-  await page.waitForTimeout(650);
-  await expect(canvas).toBeVisible();
-  await expect(glass).toHaveAttribute("data-render-state", "ready");
-  await expect(glass).toHaveAttribute("data-active-ripples", "0");
-  await expect.poll(async () => Number(await glass.getAttribute("data-motion-tick"))).toBeGreaterThan(firstMotionTick);
-  await expect.poll(async () => Number(await glass.getAttribute("data-visible-stickers"))).toBeGreaterThan(0);
+}
+
+test("the home page lists the seven courses with their certificates", async ({ page }) => {
+  await openStills(page, "/");
+  const courses = page.locator("#education");
+  await expect(courses.getByRole("heading", { name: "Courses" })).toBeVisible();
+  // the latest three are there to be read, the others for whoever asks
+  await expect(courses.getByRole("listitem").filter({ visible: true })).toHaveCount(3);
+  await courses.getByText("4 more").click();
+  await expect(courses.getByRole("listitem").filter({ visible: true })).toHaveCount(7);
+  for (const [title, href] of [
+    ["AI Agents and Agentic AI Architecture in Python", "https://coursera.org/share/c0c916d553fe7e6a7fcb97218fba584d"],
+    ["Supervised Machine Learning: Regression and Classification", "https://coursera.org/share/431044c97afc4385f04a9fdd0218d64a"],
+    ["Excel Skills for Business", "https://coursera.org/share/1009d3c01cdd68aef1addeee59c77509"],
+    ["R Programming", "https://coursera.org/share/3e9cede70711b7fdbb69a8c01783267e"],
+    ["Approximation Algorithms and Linear Programming", "https://coursera.org/share/a784802d0811982b65dcb1bf90edccbb"],
+    ["Dynamic Programming, Greedy Algorithms", "https://coursera.org/share/d276b8738e8d9822625ae1b15a98f0f9"],
+    ["Algorithms on Strings", "https://coursera.org/share/6547c68a44057688f3f313f827ca8432"],
+  ]) await expect(courses.getByRole("link", { name: `${title} (opens in a new tab)`, exact: true })).toHaveAttribute("href", href);
 });
 
-test("desktop and mobile first viewports contain the v8 hero without collisions or overflow", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+// ---- the case studies ----------------------------------------------------------------------------------------------
 
-  for (const viewport of [
-    { width: 1_440, height: 900 },
-    { width: 390, height: 844 },
-    { width: 430, height: 932 },
+for (const project of projects) {
+  test(`the ${project.title} case study goes from the problem to the results`, async ({ page }) => {
+    await openStills(page, `/work/${project.slug}/`);
+    const study = page.getByRole("article");
+    await expect(study.getByRole("heading", { level: 1 })).toHaveText(project.title);
+    await expect(study.getByRole("heading", { level: 2 })).toHaveText(["Problem", "Solution", ...(project.run ? [project.run.title] : []), "How it works", "What I built", "Results"]);
+    for (const id of ["problem", "solution", "how-it-works", "what-i-built", "results"]) await expect(study.locator(`#${id}`)).toHaveCount(1);
+    await expect(page.locator("#how-it-works ol").getByRole("heading", { level: 3 })).toHaveText(project.steps.map((step) => step.title));
+    await expect(page.locator("#constraints, #decisions, #verification, #tradeoffs, #limitations")).toHaveCount(0);
+    // the real thing is linked at the start and again at the end
+    for (const [name, href] of [[/^Code on GitHub/, project.repository], [/^Try it live/, project.live], [/^Visit/, project.site]] as const) {
+      const links = study.getByRole("link", { name });
+      await expect(links).toHaveCount(href ? 2 : 0);
+      for (const link of await links.all()) await expect(link).toHaveAttribute("href", href!);
+    }
+    if (project.origin) await expect(study.getByRole("link", { name: project.origin.name })).toHaveAttribute("href", project.origin.url);
+  });
+}
+
+test("each case study leads on to the next, until they have all been read", async ({ page }) => {
+  await openStills(page, casePages[0]);
+  const read = [new URL(page.url()).pathname];
+  while (read.length < casePages.length) {
+    await page.getByRole("navigation", { name: "Next case study" }).getByRole("heading").getByRole("link").click();
+    await expect(page).not.toHaveURL(read.at(-1)!);
+    read.push(new URL(page.url()).pathname);
+  }
+  expect([...read].sort()).toEqual([...casePages].sort());
+});
+
+test("claims keep the words that make them true", async ({ page }) => {
+  for (const [path, claim] of [
+    ["/", "For learning, not for lending."],
+    ["/work/credit-risk-explorer/", "A learning project, not a lending tool."],
+    ["/", "My extension to an open-source coding-agent project."],
+    ["/work/loop-engineering/", "My extension to an open-source coding-agent project."],
+    ["/work/dvindex/", "The data is made up."],
+    ["/work/dvindex/", "It had the test’s own hints and prompts I tuned"],
   ]) {
-    await page.setViewportSize(viewport);
-    await page.goto("/");
-
-    const hero = page.locator("[data-v8-hero]");
-    const meta = hero.locator('[class*="studioHeroMeta"]');
-    const claim = hero.locator('[class*="studioHeroClaim"]');
-    const scene = hero.locator("[data-glass-stage]");
-    const heading = page.getByRole("heading", { level: 1 });
-
-    await expect(hero).toBeVisible();
-    await expect(scene).toBeVisible();
-    await expect(heading).toBeVisible();
-    await expectBoxInsideViewport(meta, viewport);
-    await expectBoxInsideViewport(claim, viewport);
-    await expectBoxInsideViewport(heading, viewport);
-
-    const metaBox = await meta.boundingBox();
-    const claimBox = await claim.boundingBox();
-    expect(metaBox && claimBox).toBeTruthy();
-    if (metaBox && claimBox) expect(boxesOverlap(metaBox, claimBox)).toBe(false);
-
-    const nav = page.locator("header").first();
-    if (await nav.count()) await expectBoxInsideViewport(nav, viewport);
-    await expectNoHorizontalOverflow(page);
+    await openStills(page, path);
+    await expect(page.getByText(claim).first(), path).toBeVisible();
   }
 });
 
-test("particle volume responds to strokes and settles after the pointer leaves", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-  const scene = page.locator("[data-particle-word]");
-  await expect(scene).toHaveAttribute("data-particle-count", "65536");
-  const hit = await movePointerToGlassWord(page, scene);
-  await page.mouse.move(hit.x - 32, hit.y, { steps: 5 });
-  await page.mouse.move(hit.x + 32, hit.y, { steps: 10 });
-  await expect.poll(async () => Number(await scene.getAttribute("data-particle-energy"))).toBeGreaterThan(.05);
-  await page.mouse.move(0, 0);
-  await expect(scene).toHaveAttribute("data-pointer-contact", "false");
-  await expect.poll(async () => Number(await scene.getAttribute("data-particle-energy")), { timeout: 5000 }).toBeLessThan(.01);
-  await expect(scene).toHaveAttribute("data-render-state", "ready");
-});
-
-test("hero cursor field refracts while the flare follows movement in real time", async ({ page }) => {
-  await page.setViewportSize({ width: 960, height: 640 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-
-  const scene = page.locator('[data-v8-hero] [data-glass-stage]');
-  await expect(scene).toHaveAttribute(
-    "data-render-layers",
-    "background+stickers|particle-volume+inertia+glow|temporal-afterglow|composite",
-  );
-  await expect(scene).toHaveAttribute("data-postfx-profile", "multiscale-temporal-optical");
-  await expect(scene).toHaveAttribute("data-postfx-storage", "rgba8-packed");
-  await expect(scene).toHaveAttribute("data-deformation-profile", "particle-flow");
-  await expect(scene).toHaveAttribute("data-fluid-state", "idle");
-  await expect(scene).toHaveAttribute("data-postfx-passes", "2");
-  await expect(scene).toHaveAttribute("data-flare-state", "active");
-  const canvas = scene.locator("canvas");
-  const canvasBox = await canvas.boundingBox();
-  expect(canvasBox).not.toBeNull();
-  const captureCanvas = () => page.screenshot({ clip: canvasBox! });
-  const hitPoint = await movePointerToGlassWord(page, scene);
-  await page.mouse.move(8, 8);
-  await expect(scene).toHaveAttribute("data-fluid-state", "idle", { timeout: 5_000 });
-  await expect.poll(async () => Number(await scene.getAttribute("data-active-ripples")), {
-    timeout: 3_000,
-  }).toBe(0);
-  await scene.evaluate((element) => {
-    (element as HTMLElement).dataset.qaFreezeAmbient = "true";
-    (element as HTMLElement).dataset.qaPostFxOnly = "true";
+for (const path of pages) {
+  test(`${path} says nothing it should not`, async ({ page }) => {
+    await openStills(page, path);
+    // everything that was sent, descriptions and data for other machines included
+    const sent = await page.content();
+    for (const gone of [/full[- ]stack/i, /Pulsewatch/i, /Innotek/i, /Featured by LPU/i, /limitations/i, /trade[- ]?offs/i, /the honest edge/i, /dependable/i, /thoughtful/i]) {
+      expect(sent, `${gone} is on the page`).not.toMatch(gone);
+    }
+    // house style: no em dashes, no arrows, no dots between words
+    const shown = await page.evaluate(() => [
+      document.title, document.querySelector("meta[name=description]")?.getAttribute("content"), document.body.innerText,
+      ...[...document.querySelectorAll("[alt], [aria-label]")].map((element) => element.getAttribute("alt") ?? element.getAttribute("aria-label")),
+    ].join("\n"));
+    expect(shown.split("\n").filter((line) => /[\u2014\u00b7\u2190-\u21ff]/.test(line))).toEqual([]);
   });
-  await page.waitForTimeout(120);
-  await expect(scene).toHaveAttribute("data-fluid-state", "idle");
-  await expect(scene).toHaveAttribute("data-flare-state", "active");
-  const idlePixels = await captureCanvas();
-  await scene.evaluate((element) => {
-    (element as HTMLElement).dataset.qaHoldFluid = "true";
-    (element as HTMLElement).dataset.qaHoldBubble = "true";
+}
+
+// ---- every size ----------------------------------------------------------------------------------------------------
+
+// 720 px is what is left of 1440 when somebody zooms in to 200 percent
+for (const size of [...sizes, { width: 720, height: 450 }]) {
+  for (const [name, open] of [["the page as stills", openStills], ["the page as film", openUnlit]] as const) {
+    test(`at ${size.width} px ${name} never scrolls sideways, and no line is cut off or printed over another`, async ({ page }) => {
+      await page.setViewportSize(size);
+      for (const path of pages) {
+        await open(page, path);
+        await expectNoSidewaysScroll(page);
+        const lines = await linesOf(page), cut = lines.filter((line) => line.x < -0.5 || line.x + line.w > size.width + 0.5);
+        expect.soft(cut.map((line) => line.text), `lines that are cut off on ${path}`).toEqual([]);
+        // in the film's layout, words further down come and go with their scene: see the next tests
+        const together = open === openUnlit ? lines.filter((line) => line.y < size.height) : lines;
+        expect.soft(printedOver(together), `words on top of each other on ${path}`).toEqual([]);
+      }
+    });
+  }
+}
+
+for (const [width, height, what] of [
+  [320, 568, "a small phone"], [390, 664, "a phone"], [844, 390, "a phone on its side"], [768, 1024, "a tablet"], [1280, 620, "a laptop"], [720, 450, "a laptop zoomed to 200 percent"],
+] as const) {
+  test(`on ${what}, every line of the film can be seen whole, and none stands on another`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const path of pages) {
+      await openUnlit(page, path);
+      const { shown, never, clashes } = await readThrough(page);
+      // there the tools are not on the page but on the timber of the room
+      const there = wordsFor(path).filter((sentence) => sentence !== about.tools);
+      // and on a low screen the smaller projects are told about in their own places, not in the list
+      const short = height <= 480 ? projects.slice(1).map((project) => project.line) : [];
+      expect.soft(notIn(shown, there.filter((sentence) => !short.includes(sentence))), `never up on ${path}`).toEqual([]);
+      expect.soft(never, `never whole on ${path}`).toEqual([]);
+      expect.soft(clashes, `on top of each other on ${path}`).toEqual([]);
+      await page.unrouteAll();
+    }
   });
+}
 
-  await page.mouse.move(hitPoint.x - 80, hitPoint.y - 18, { steps: 10 });
-  await page.mouse.move(hitPoint.x + 80, hitPoint.y + 18, { steps: 16 });
-  const activeStates = await page.evaluate(async ({ x, y }) => {
-    window.dispatchEvent(new PointerEvent("pointermove", {
-      bubbles: true,
-      clientX: x,
-      clientY: y,
-      pointerType: "mouse",
-    }));
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    const element = document.querySelector("[data-glass-stage]");
-    return [
-      element?.getAttribute("data-fluid-state"),
-      element?.getAttribute("data-flare-state"),
-    ].join("|");
-  }, hitPoint);
-  expect(activeStates).toBe("active|active");
-  await expect(scene).toHaveAttribute("data-postfx-passes", "6");
-  await expect.poll(async () => Number(await scene.getAttribute("data-cursor-force"))).toBeGreaterThan(0.12);
-  await expect.poll(async () => Number(await scene.getAttribute("data-field-energy"))).toBeGreaterThan(0.2);
-  await expect(scene).toHaveAttribute("data-camera-parallax-x", "0.0000");
-  await expect(scene).toHaveAttribute("data-camera-parallax-y", "0.0000");
-  const movingPixels = await captureCanvas();
-
-  await scene.evaluate((element) => {
-    delete (element as HTMLElement).dataset.qaHoldFluid;
-    delete (element as HTMLElement).dataset.qaHoldBubble;
-  });
-  await expect(scene).toHaveAttribute("data-fluid-state", "idle", { timeout: 5_000 });
-  await expect(scene).toHaveAttribute("data-flare-state", "active");
-  const settledPixels = await captureCanvas();
-  expect(movingPixels.equals(idlePixels)).toBe(false);
-  expect(movingPixels.equals(settledPixels)).toBe(false);
-});
-
-test("multiscale cursor field reaches the wider scene and leaves a smooth afterglow", async ({ page }) => {
-  await page.setViewportSize({ width: 1_200, height: 760 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-
-  const scene = page.locator('[data-v8-hero] [data-glass-stage]');
-  const canvas = scene.locator("canvas");
-  const canvasBox = await canvas.boundingBox();
-  expect(canvasBox).not.toBeNull();
-  if (!canvasBox) return;
-
-  await page.mouse.move(8, 8);
-  await expect(scene).toHaveAttribute("data-fluid-state", "idle", { timeout: 5_000 });
-  await scene.evaluate((element) => {
-    const target = element as HTMLElement;
-    target.dataset.qaFreezeAmbient = "true";
-    target.dataset.qaHideStickers = "true";
-    target.dataset.qaPostFxOnly = "true";
-  });
-  await page.waitForTimeout(160);
-  const idleFrame = await page.screenshot({ clip: canvasBox });
-
-  const start = {
-    x: canvasBox.x + canvasBox.width * 0.31,
-    y: canvasBox.y + canvasBox.height * 0.48,
-  };
-  const end = {
-    x: canvasBox.x + canvasBox.width * 0.71,
-    y: canvasBox.y + canvasBox.height * 0.55,
-  };
-  await page.mouse.move(start.x, start.y, { steps: 4 });
-  await page.mouse.move(end.x, end.y, { steps: 24 });
-  await expect(scene).toHaveAttribute("data-fluid-state", "active");
-  const liveFrame = await page.screenshot({ clip: canvasBox });
-  await page.waitForTimeout(350);
-  const afterglowFrame = await page.screenshot({ clip: canvasBox });
-  await page.waitForTimeout(900);
-  const tailFrame = await page.screenshot({ clip: canvasBox });
-
-  const liveDifference = await measureImageDifference(page, idleFrame, liveFrame);
-  const afterglowDifference = await measureImageDifference(page, idleFrame, afterglowFrame);
-  const tailDifference = await measureImageDifference(page, idleFrame, tailFrame);
-  expect(liveDifference.changedRatio).toBeGreaterThan(0.045);
-  expect(afterglowDifference.changedRatio).toBeGreaterThan(0.02);
-  expect(afterglowDifference.meanDelta).toBeGreaterThan(0.6);
-  expect(tailDifference.changedRatio).toBeGreaterThan(0.008);
-  expect(afterglowDifference.meanDelta).toBeLessThan(liveDifference.meanDelta * 1.15);
-});
-
-test("mobile keeps a complete particle word and resumes after scrolling", async ({ page }) => {
+test("everything to press is at least 44 px high and wide on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const small = new Map<string, string>();
+  const measure = async () => {
+    for (const target of await smallTargets(page)) if (!small.has(target)) small.set(target, new URL(page.url()).pathname);
+  };
+  for (const path of pages) {
+    await openStills(page, path);
+    await measure();
+    await openUnlit(page, path);
+    await measure();
+    await page.unrouteAll();
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const scene = page.locator("[data-particle-word]");
-  await expect(scene).toHaveAttribute("data-render-state", "ready");
-  await expect(scene).toHaveAttribute("data-particle-count", "16384");
-  await expectNoHorizontalOverflow(page);
-  await page.locator("#about").scrollIntoViewIfNeeded();
-  await expect(page.locator("#about")).toBeInViewport();
-  await page.locator("[data-v8-hero]").scrollIntoViewIfNeeded();
-  await expect(scene).toHaveAttribute("data-render-state", "ready");
+  await filmIs(page, "ask");
+  await measure();
+  expect([...small].map(([target, path]) => `${target}, first seen on ${path}`)).toEqual([]);
 });
 
-test("pointer movement outside HELLO does not activate the word", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-  const scene = page.locator('[data-v8-hero] [data-glass-stage]');
-  await expect(scene).toHaveAttribute("data-active-ripples", "0");
-  await page.mouse.move(8, 8);
-  await page.mouse.move(40, 40, { steps: 8 });
-  await page.waitForTimeout(250);
-  await expect(scene).toHaveAttribute("data-pointer-contact", "false");
-  await expect(scene).toHaveAttribute("data-active-ripples", "0");
-});
-
-test("hero camera returns to neutral and optical accent follows theme tokens", async ({ page }) => {
-  await page.setViewportSize({ width: 1_440, height: 900 });
-  await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
-  await page.goto("/");
-
-  const scene = page.locator('[data-v8-hero] [data-glass-stage]');
-  await expect(scene).toHaveAttribute("data-scene-mode", "webgl");
-  await expect(scene).toHaveAttribute("data-glass-theme", "light");
-  await expect(scene).toHaveAttribute("data-glass-tint-base", "#ffffff");
-  await expect(scene).toHaveAttribute("data-glass-tint-accent", "#009dff");
-
-  await page.mouse.move(1_320, 450);
-  await expect(scene).toHaveAttribute("data-pointer-inside", "true");
-  await expect.poll(async () => Math.abs(Number(await scene.getAttribute("data-camera-parallax-x")))).toBeGreaterThan(0.03);
-
-  await page.evaluate(() => {
-    window.dispatchEvent(new PointerEvent("pointermove", {
-      bubbles: true,
-      clientX: -40,
-      clientY: -40,
-      pointerType: "mouse",
-    }));
+for (const size of [sizes[1], sizes[3]]) {
+  test(`at ${size.width} px, words can be read before the film has arrived`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize(size);
+    for (const path of pages) {
+      await openUnlit(page, path);
+      const hard = new Set<string>();
+      await readThrough(page, async () => (await hardToRead(page, page, { fullPage: false })).forEach((line) => hard.add(line)));
+      expect.soft([...hard], `hard to read on ${path}`).toEqual([]);
+      await page.unrouteAll();
+    }
   });
-  await expect(scene).toHaveAttribute("data-pointer-inside", "false");
-  await expect.poll(async () => Math.abs(Number(await scene.getAttribute("data-camera-parallax-x"))), {
-    timeout: 3_000,
-  }).toBeLessThan(0.008);
+}
 
-  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
-  await expect(scene).toHaveAttribute("data-glass-theme", "dark");
-  await expect(scene).toHaveAttribute("data-glass-tint-base", "#dff6ff");
-  await expect(scene).toHaveAttribute("data-glass-tint-accent", "#5f8fff");
+test.describe("with a finger", () => {
+  test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true });
 
-  await page.evaluate(() => { delete document.documentElement.dataset.theme; });
-  await expect(scene).toHaveAttribute("data-glass-theme", "light");
-  await expect(scene).toHaveAttribute("data-glass-tint-base", "#ffffff");
-  await expect(scene).toHaveAttribute("data-glass-tint-accent", "#009dff");
+  test("one swipe leads to the next stop, whether it is short or long", async ({ page }) => {
+    for (const path of ["/", casePages[0]]) {
+      await openUnlit(page, path);
+      const stops = await stopsOf(page), touch = await page.context().newCDPSession(page), here = () => page.evaluate(() => Math.round(scrollY));
+      const swipe = async (far: number) => {
+        const begun = Date.now() / 1000, at = (type: string, y: number, second: number) => touch.send("Input.dispatchTouchEvent", { type: type as "touchStart", timestamp: begun + second, touchPoints: type === "touchEnd" ? [] : [{ x: 195, y }] });
+        await at("touchStart", 520, 0);
+        for (let part = 1; part <= 6; part++) await at("touchMove", 520 - (far * part) / 6, part * 0.012);
+        await at("touchEnd", 0, 0.076);
+      };
+      for (const [i, far] of [120, 420, 120, 420].entries()) {
+        await swipe(far);
+        await expect.poll(here, `${path}: swipe ${i + 1}, ${far} px long`).toBe(stops[i + 1]);
+        // and it stays there
+        await page.waitForTimeout(400);
+        expect(await here()).toBe(stops[i + 1]);
+      }
+      // whoever is in a hurry gets on faster
+      await swipe(300);
+      await page.waitForTimeout(200);
+      await swipe(300);
+      await expect.poll(here, `${path}: two swipes, one right after the other`).toBeGreaterThanOrEqual(stops[6]);
+      await page.unrouteAll();
+    }
+  });
 });
 
-test("hero falls back cleanly when WebGL is unavailable", async () => {
-  const browser = await chromium.launch({ headless: true, args: ["--disable-webgl", "--disable-gpu"] });
+// ---- the keyboard --------------------------------------------------------------------------------------------------
+
+for (const width of [390, 1280]) {
+  test(`at ${width} px, a page ends where its last words are`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 664 : 720 });
+    for (const path of pages) {
+      await openUnlit(page, path);
+      const last = (await stopsOf(page)).at(-1)!, end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      expect(Math.abs(end - last), `${path} ends ${end - last} px after its last stop`).toBeLessThan(2);
+    }
+  });
+}
+
+test("Space goes from stop to stop, also through words that are taller than the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 450 });
+  await openUnlit(page, casePages[3]);
+  const stops = await stopsOf(page), seen = new Set<number>(), here = () => page.evaluate(() => Math.round(scrollY));
+  const over = await page.locator("[data-over]").count(), last = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  for (let press = 0; press < stops.length + over + 2 && (await here()) < Math.min(last, stops.at(-1)!) - 2; press++) {
+    const y = await here();
+    await page.keyboard.press("Space");
+    await expect.poll(here).toBeGreaterThan(y);
+    let before = -1;
+    await expect.poll(async () => { const now = await here(), same = now === before; before = now; return same; }, "it comes to rest").toBe(true);
+    seen.add(await here());
+  }
+  expect(stops.slice(1).filter((stop) => ![...seen].some((y) => Math.abs(y - stop) < 3)), "stops it went past").toEqual([]);
+  await page.keyboard.press("Shift+Space");
+  await expect.poll(here).toBeLessThan(stops.at(-1)! - 2);
+});
+
+test("the first Tab offers to skip the menu", async ({ page }) => {
+  await openStills(page, casePages[0]);
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#main-content$/);
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => Boolean(document.activeElement?.closest("main"))), "the next stop is in the page itself").toBe(true);
+});
+
+for (const width of [390, 1440]) {
+  test(`at ${width} px, Tab reaches everything in order and shows where it is`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const path of ["/", casePages[1]]) {
+      await openStills(page, path);
+      const { stops, order, hidden } = await tabThrough(page, 300);
+      expect(stops).toBeGreaterThan(5);
+      expect(order, `${path}: every stop once, in the order of the page`).toEqual(Array.from({ length: stops }, (_, i) => i));
+      expect(hidden, `${path}: stops nobody can see`).toEqual([]);
+    }
+  });
+}
+
+test("the film's controls work from the keyboard and remember the pause", async ({ page }) => {
+  await openUnlit(page, "/");
+  const controls = page.getByRole("group", { name: "Picture and sound" });
+  const moon = controls.getByRole("slider", { name: "Move the moon" });
+  await moon.focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+  await expect(moon).toHaveValue("3");
+  await page.keyboard.press("Home");
+  await expect(moon).toHaveValue("-100");
+  await page.keyboard.press("End");
+  await expect(moon).toHaveValue("100");
+
+  const pause = controls.getByRole("button", { name: "Pause the picture" }), sound = controls.getByRole("button", { name: "Play the sound" });
+  await expect(pause).toHaveAttribute("aria-pressed", "false");
+  await expect(sound, "nothing makes a sound before somebody asks for it").toHaveAttribute("aria-pressed", "false");
+  await sound.focus();
+  await page.keyboard.press("Enter");
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Enter");
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  await pause.focus();
+  await page.keyboard.press("Space");
+  await expect(pause).toHaveAttribute("aria-pressed", "true");
+
+  await page.goto(`${casePages[0]}?film=on`);
+  await expect(pause, "still paused on another page").toHaveAttribute("aria-pressed", "true");
+  await pause.press("Space");
+  await expect(pause).toHaveAttribute("aria-pressed", "false");
+});
+
+// ---- whoever cannot or does not want to see the film ---------------------------------------------------------------
+
+test.describe("with reduced motion", () => {
+  test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: "reduce" }));
+
+  test("there are still pictures, and nothing of the film is downloaded", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+    for (const path of pages) {
+      await page.goto(path);
+      await filmIs(page, "ask");
+      await expect(page.locator(".still img").first()).toBeVisible();
+      await expect(page.locator("canvas")).toBeHidden();
+      await scrollThrough(page);
+      const first = await page.screenshot();
+      await page.waitForTimeout(700);
+      expect((await page.screenshot()).equals(first), `${path} keeps still`).toBe(true);
+    }
+    const world = asked.filter((path) => path.startsWith("/world/"));
+    expect(world.length).toBeGreaterThan(5);
+    expect(world.filter((path) => !path.startsWith("/world/stills/"))).toEqual([]);
+  });
+
+  test("a button plays the film, and the choice is kept", async ({ page }) => {
+    await pretendCard(page);
+    await page.route(/\/world\/[^/]+\.(png|webp|bin)$/, () => undefined);
+    await page.goto("/");
+    await filmIs(page, "ask");
+    const play = page.getByRole("button", { name: "Play the moving version" });
+    await expect(play).toBeInViewport({ ratio: 1 });
+    await play.click();
+    await filmIs(page, "on");
+    await expect(play).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Pause the picture" })).toBeVisible();
+    await page.goto(casePages[0]);
+    await filmIs(page, "on");
+  });
+});
+
+test("without WebGL the stills take over", async ({ playwright, launchOptions, baseURL }) => {
+  const browser = await playwright.chromium.launch({ ...launchOptions, args: [...launchOptions.args ?? [], "--disable-3d-apis"] });
   try {
-    const page = await browser.newPage({ viewport: { width: 1_280, height: 800 } });
-    const baseURL = test.info().project.use.baseURL;
-    if (!baseURL) throw new Error("Playwright baseURL is required for the disabled-WebGL check.");
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.goto(baseURL);
-    const scene = page.locator('[data-v8-hero] [data-glass-stage]');
-    await expect(scene).toHaveAttribute("data-scene-mode", "fallback");
-    await expect(scene.locator("[data-glass-fallback]")).toBeVisible();
+    const context = await browser.newContext({ baseURL });
+    await stayHere(context);
+    const problems = watch(context), page = await context.newPage();
+    for (const path of ["/", casePages[0]]) {
+      await page.goto(path);
+      await filmIs(page, "none");
+      expect(await page.evaluate(() => document.createElement("canvas").getContext("webgl2"))).toBeNull();
+      await expect(page.locator(".still img").first()).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByRole("group", { name: "Picture and sound" })).toHaveCount(0);
+    }
+    expect(problems).toEqual([]);
   } finally {
     await browser.close();
   }
 });
 
-test("keyboard navigation exposes the skip link and primary navigation", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  await page.keyboard.press("Tab");
-  const skipLink = page.getByRole("link", { name: "Skip to main content" });
-  await expect(skipLink).toBeFocused();
-  await expect(skipLink).toBeVisible();
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/#main-content$/);
-
-  const menu = page.locator('summary[aria-label="Open navigation menu"]');
-  await expect(menu).toBeVisible();
-  await menu.click();
-  const navigation = page.getByRole("navigation", { name: "Primary navigation" });
-  await expect(navigation).toBeVisible();
-  const firstNavigationLink = navigation.getByRole("link").first();
-  await firstNavigationLink.focus();
-  await expect(firstNavigationLink).toBeFocused();
-  const linksAreLargeEnough = await page.locator("[data-primary-action], [data-project-action]").evaluateAll((links) =>
-    links.every((link) => link.getBoundingClientRect().height >= 44),
-  );
-  expect(linksAreLargeEnough).toBe(true);
+test("if the world cannot be fetched, the stills take over", async ({ page, problems }) => {
+  await page.route("**/world/ridge.webp", (route) => route.abort());
+  await page.goto("/?film=on");
+  await filmIs(page, "none");
+  await expect(page.locator(".still img").first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  forgive(problems, /ridge\.webp|ERR_FAILED/);
 });
 
-test("project cards present real images as document sheets with restrained hover zoom", async ({ page }) => {
-  await page.setViewportSize({ width: 1_440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
+for (const size of sizes) {
+  test.describe(`without JavaScript at ${size.width} px`, () => {
+    test.use({ javaScriptEnabled: false, viewport: size });
 
-  const media = page.locator("[data-project-media]");
-  const sheets = page.locator("[data-project-sheet]");
-  await media.first().scrollIntoViewIfNeeded();
-  await expect(media).toHaveCount(4);
-  await expect(sheets).toHaveCount(4);
-  await expect(page.locator("[data-project-sheet-bar]")).toHaveCount(4);
-  await expect(media.locator("canvas")).toHaveCount(0);
-  await expect(page.locator("[data-halftone-reveal]")).toHaveCount(0);
-  for (let index = 0; index < 4; index += 1) {
-    await expectDecodedImage(page.locator("[data-project-primary]").nth(index));
-  }
-
-  const firstSheet = sheets.first();
-  const firstImage = firstSheet.locator("[data-project-primary]");
-  const sheetBoxBefore = await firstSheet.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    return { x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height };
-  });
-  await media.first().hover();
-  await expect.poll(() => firstImage.evaluate((element) => {
-    const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
-    return matrix.a;
-  })).toBeGreaterThanOrEqual(1.035);
-  await expect.poll(() => firstImage.evaluate((element) => {
-    const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
-    return matrix.a;
-  })).toBeLessThanOrEqual(1.055);
-  const sheetBoxAfter = await firstSheet.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    return { x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height };
-  });
-  expect(sheetBoxAfter).toEqual(sheetBoxBefore);
-
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.reload();
-  const reducedImage = page.locator("[data-project-primary]").first();
-  await reducedImage.scrollIntoViewIfNeeded();
-  await page.locator("[data-project-media]").first().hover();
-  await expect(reducedImage).toHaveCSS("transform", "none");
-});
-
-test("homepage lists the seven unique certifications from both CVs", async ({ page }) => {
-  await page.setViewportSize({ width: 1_440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-
-  const certifications = page.locator("#certifications");
-  await certifications.scrollIntoViewIfNeeded();
-  await expect(certifications.getByRole("heading", { name: "Certifications" })).toBeVisible();
-  await expect(certifications.locator("[data-certificate]")).toHaveCount(7);
-
-  const expectedCertificates = [
-    ["AI Agents and Agentic AI Architecture in Python", "https://coursera.org/share/c0c916d553fe7e6a7fcb97218fba584d"],
-    ["Supervised Machine Learning: Regression and Classification", "https://coursera.org/share/431044c97afc4385f04a9fdd0218d64a"],
-    ["Excel Skills for Business Specialization", "https://coursera.org/share/1009d3c01cdd68aef1addeee59c77509"],
-    ["R Programming", "https://coursera.org/share/3e9cede70711b7fdbb69a8c01783267e"],
-    ["Approximation Algorithms and Linear Programming", "https://coursera.org/share/a784802d0811982b65dcb1bf90edccbb"],
-    ["Dynamic Programming, Greedy Algorithms", "https://coursera.org/share/d276b8738e8d9822625ae1b15a98f0f9"],
-    ["Algorithms on Strings", "https://coursera.org/share/6547c68a44057688f3f313f827ca8432"],
-  ] as const;
-
-  for (const [title, href] of expectedCertificates) {
-    await expect(certifications.getByRole("link", { name: `View certificate: ${title}`, exact: true }))
-      .toHaveAttribute("href", href);
-  }
-});
-
-for (const slug of projectSlugs) {
-  test(`case study ${slug} explains the problem, solution, workflow, contribution, and results`, async ({ page }) => {
-    await page.goto(`/work/${slug}`);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.locator(".caseNarrative h2")).toHaveText([
-      "Problem",
-      "Solution",
-      "How it works",
-      "What I built",
-      "Results",
-    ]);
-    await expect(page.getByText("Case in one minute", { exact: true })).toBeVisible();
-    await expect(page.getByText(/limitations|trade[- ]?offs|the honest edge/i)).toHaveCount(0);
-    await expect(page.locator("#constraints, #decisions, #verification, #tradeoffs, #limitations")).toHaveCount(0);
-
-    const rail = page.getByRole("complementary").filter({ has: page.getByText("01 / Problem", { exact: true }) });
-    await expect(rail.locator('a[href="#problem"]')).toHaveCount(1);
-    await expect(rail.locator('a[href="#solution"]')).toHaveCount(1);
-    await expect(rail.locator('a[href="#how-it-works"]')).toHaveCount(1);
-    await expect(rail.locator('a[href="#what-i-built"]')).toHaveCount(1);
-    await expect(rail.locator('a[href="#results"]')).toHaveCount(1);
-
-    const pipeline = page.locator("[data-case-pipeline]");
-    await expect(pipeline).toHaveCount(1);
-    await expect(pipeline).toHaveAttribute(
-      "data-case-pipeline-variant",
-      projectPipelineVariants[slug],
-    );
-    await expect(pipeline.getByRole("list")).toHaveAttribute("aria-label", /workflow$/);
-    await expect(pipeline.locator("[data-case-pipeline-stage]")).toHaveCount(projectPipelines[slug].length);
-    await expect(pipeline.locator("[data-case-pipeline-title]")).toHaveText([...projectPipelines[slug]]);
-
-    const primaryImage = page.locator("[data-case-primary-image]");
-    await expectDecodedImage(primaryImage);
-    await expect(primaryImage).toHaveAttribute("src", projectPrimaryImages[slug]);
-    const evidenceImage = page.locator("[data-case-evidence-image]");
-    await expectDecodedImage(evidenceImage);
-    await expect(evidenceImage).toHaveAttribute("src", projectEvidenceImages[slug]);
-    await expect(page.getByRole("navigation", { name: "Next case study" })).toBeVisible();
-  });
-
-  test(`case study ${slug} reflows without horizontal overflow on mobile`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto(`/work/${slug}`);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.locator("[data-case-pipeline]")).toBeVisible();
-    await expect(page.locator("[data-case-evidence-image]")).toBeVisible();
-    const headerBox = await page.locator("[data-site-header]").boundingBox();
-    const toplineBox = await page.locator(".caseTopline").boundingBox();
-    expect(headerBox && toplineBox).toBeTruthy();
-    if (headerBox && toplineBox) {
-      expect(toplineBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height - 1);
-    }
-    const rail = page.getByRole("complementary", { name: "Case study sections" });
-    await rail.scrollIntoViewIfNeeded();
-    for (const link of await rail.getByRole("link").all()) {
-      const box = await link.boundingBox();
-      expect(box).not.toBeNull();
-      if (box) {
-        expect(box.x).toBeGreaterThanOrEqual(-1);
-        expect(box.x + box.width).toBeLessThanOrEqual(391);
+    test("every word is there and can be read", async ({ page, playwright, launchOptions }) => {
+      const browser = await playwright.chromium.launch(launchOptions);
+      try {
+        const desk = await browser.newPage();
+        for (const path of pages) {
+          await page.goto(path);
+          await scrollThrough(page);
+          const shown = await linesOf(page), folded = certificates.slice(3).flatMap((course) => [course.title, `${course.issuer}, ${course.date}`]);
+          expect(notIn(shown, wordsFor(path).filter((sentence) => !folded.includes(sentence))), `missing from ${path}`).toEqual([]);
+          expect.soft(await hardToRead(page, desk), `hard to read on ${path}`).toEqual([]);
+        }
+      } finally {
+        await browser.close();
       }
-    }
-    await expectNoHorizontalOverflow(page);
+    });
   });
 }
 
-test("publishing metadata exposes canonical, social, robots, and sitemap surfaces", async ({ page, request }) => {
-  await page.goto("/work/stocklane");
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/work\/stocklane$/);
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /opengraph-image/);
-  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
-  await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute("content", "Stocklane");
+// ---- addresses -----------------------------------------------------------------------------------------------------
 
-  const socialImage = await request.get("/opengraph-image");
-  expect(socialImage.ok()).toBe(true);
-  expect(socialImage.headers()["content-type"]).toContain("image/png");
-  expect((await socialImage.body()).byteLength).toBeGreaterThan(10_000);
-  const robots = await request.get("/robots.txt");
-  expect(robots.ok()).toBe(true);
-  expect(await robots.text()).toContain("Sitemap:");
-  const sitemap = await request.get("/sitemap.xml");
-  expect(sitemap.ok()).toBe(true);
-  const sitemapText = await sitemap.text();
-  expect(sitemapText).toContain("/work/stocklane");
-  expect(sitemapText).not.toContain("/work/pulsewatch");
-  expect((await request.get("/work/pulsewatch")).status()).toBe(404);
+test("an address nobody has answers 404, with a page that is whole and leads back", async ({ page, problems }) => {
+  for (const [path, size] of [...sizes.map((size) => [nowhere, size] as const), ["/work/pulsewatch", sizes[3]] as const]) {
+    await page.setViewportSize(size);
+    const answer = await openStills(page, path);
+    expect(answer?.status()).toBe(404);
+    // the browser reports the answer to the address itself. Nothing else may be missing
+    forgive(problems, new RegExp(`(answer 404|404 \\(Not Found\\)).*${path}`));
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("404. This path isn’t on the map.");
+    await expectNoSidewaysScroll(page);
+    await scrollThrough(page);
+    expect.soft(await missingPictures(page), "pictures that did not arrive").toEqual([]);
+    expect.soft(await hardToRead(page, page), `hard to read at ${size.width} px`).toEqual([]);
+    expect.soft(await smallTargets(page, "main")).toEqual([]);
+  }
+  await page.getByRole("main").getByRole("link", { name: "Back to the start" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(profile.name);
+});
+
+test("search engines and link previews get what they need", async ({ page, request }) => {
+  for (const path of pages) {
+    await openStills(page, path);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://legend398.github.io${path}`);
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
+    const image = new URL((await page.locator('meta[property="og:image"]').getAttribute("content"))!);
+    expect(image.origin).toBe("https://legend398.github.io");
+    const picture = await request.get(image.pathname);
+    expect(picture.status(), image.pathname).toBe(200);
+    expect(picture.headers()["content-type"]).toMatch(/^image\/(jpeg|png)$/);
+    expect((await picture.body()).byteLength).toBeGreaterThan(10_000);
+  }
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  for (const project of projects) expect(sitemap).toContain(`https://legend398.github.io/work/${project.slug}`);
+  expect(sitemap).not.toContain("pulsewatch");
+  expect(await (await request.get("/robots.txt")).text()).toContain("Sitemap: https://legend398.github.io/sitemap.xml");
+
+  await page.goto("/");
+  const manifest = await request.get((await page.locator('link[rel="manifest"]').getAttribute("href"))!);
+  const { icons } = await manifest.json() as { icons: { src: string; type: string }[] };
+  expect(icons.length).toBeGreaterThan(0);
+  for (const icon of [...icons.map(({ src }) => src), (await page.locator('link[rel="icon"]').first().getAttribute("href"))!]) {
+    const answer = await request.get(icon);
+    expect(answer.status(), icon).toBe(200);
+    expect(answer.headers()["content-type"], icon).toMatch(/^image\//);
+  }
 });

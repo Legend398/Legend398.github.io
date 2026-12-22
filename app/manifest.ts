@@ -1,16 +1,20 @@
 import type { MetadataRoute } from "next";
+import { profile } from "@/lib/portfolio";
 
 export const dynamic = "force-static";
 
+/** --night in globals.css. */
+const night = "#0b1628";
+
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Himanshu Kumar — Software Engineer · Agentic AI Engineer · Data Science",
-    short_name: "HK Portfolio",
-    description: "A portfolio spanning software engineering, agentic AI engineering, and data science.",
+    name: `${profile.name}, software engineer`,
+    short_name: "Himanshu",
+    description: profile.intro,
     start_url: "/",
     display: "standalone",
-    background_color: "#f1ece2",
-    theme_color: "#f1ece2",
+    background_color: night,
+    theme_color: night,
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
   };
 }

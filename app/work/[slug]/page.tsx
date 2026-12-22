@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CasePipeline } from "@/components/CasePipeline";
-import { ProjectVisual } from "@/components/ProjectVisual";
-import { getProject, profile, projects } from "@/lib/portfolio";
+import { Fragment } from "react";
+import { Names } from "@/components/film/Names";
+import { Act, Beat, Pinned } from "@/components/film/Pinned";
+import { Still } from "@/components/film/Still";
+import { Out } from "@/components/Out";
+import { ProductShot } from "@/components/ProductShot";
+import { Session } from "@/components/Session";
+import { getProject, profile, projects, type Project, type Shot } from "@/lib/portfolio";
+import { going } from "@/lib/acts";
+import { WALKS, type Stretch } from "@/lib/walks";
 
-type WorkPageProps = {
-  params: Promise<{ slug: string }>;
-};
+type WorkPageProps = { params: Promise<{ slug: string }> };
 
 export function generateStaticParams() {
   return projects.map((project) => ({ slug: project.slug }));
@@ -18,172 +22,224 @@ export async function generateMetadata({ params }: WorkPageProps): Promise<Metad
   const { slug } = await params;
   const project = getProject(slug);
   if (!project) return {};
-
+  const images = [{ url: "/opengraph-image.jpg", width: 1200, height: 630, alt: `${profile.name}, ${profile.role.toLowerCase()}` }];
   return {
     title: project.title,
     description: project.summary,
     alternates: { canonical: `/work/${project.slug}` },
-    openGraph: {
-      title: project.title,
-      description: project.summary,
-      url: `/work/${project.slug}`,
-      type: "article",
-      images: [
-        {
-          url: "/opengraph-image",
-          width: 1200,
-          height: 630,
-          alt: `${profile.name} — ${profile.role}`,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: project.title,
-      description: project.summary,
-      images: ["/opengraph-image"],
-    },
+    openGraph: { title: project.title, description: project.summary, url: `/work/${project.slug}`, type: "article", images },
+    twitter: { card: "summary_large_image", title: project.title, description: project.summary, images },
   };
 }
 
+/** The real thing, at the start and at the end. Where it can be opened, that comes first. After the results, whatever backs them up. */
+function Links({ project, end = false }: { project: Project; end?: boolean }) {
+  const { evidence, live, ranking, repository, screens, site, title } = project;
+  const list = [
+    site ? { href: site, text: `Visit ${title}` } : null,
+    screens[0]?.recording && !end ? { href: "#demo", text: "Watch the demo" } : null,
+    live ? { href: live, text: "Try it live" } : null,
+    repository ? { href: repository, text: "Code on GitHub" } : null,
+    ranking && end ? { href: ranking.url, text: "See the ranking" } : null,
+    evidence && end ? { href: evidence, text: "See the evidence" } : null,
+  ].filter((link) => link !== null);
+  return (
+    <p className="links">
+      {list.map((link, i) =>
+        link.href.startsWith("#") ? (
+          <a href={link.href} key={link.href}>
+            {link.text}
+          </a>
+        ) : (
+          <Out className={i ? undefined : "go"} href={link.href} key={link.href}>
+            {link.text}
+          </Out>
+        ),
+      )}
+    </p>
+  );
+}
+
+/** Names that never break in the middle. */
+function Listed({ names }: { names: readonly string[] }) {
+  return names.map((name, i) => (
+    <Fragment key={name}>
+      {i ? ", " : null}
+      <span className="whole">{name}</span>
+    </Fragment>
+  ));
+}
+
+/** A case study is one walk through its project's place. The last screen is the next place, and the next page starts there. */
 export default async function WorkPage({ params }: WorkPageProps) {
   const { slug } = await params;
   const project = getProject(slug);
   if (!project) notFound();
-
-  const projectIndex = projects.findIndex((candidate) => candidate.slug === project.slug);
-  const nextProject = projects[(projectIndex + 1) % projects.length];
-  const projectTotal = String(projects.length).padStart(2, "0");
+  const walk = WALKS[project.stage], next = projects[(projects.indexOf(project) + 1) % projects.length], { results, run, steps } = project, built = 3 + steps.length, play = (t: Stretch) => ({ keys: going(project.stage, walk.pace, t) });
+  // the camera does not move for these: it still shows what was read just before
+  const [first, ...others] = project.screens, screen = (shot: Shot, at: number, view: number) => (
+    <Beat as="div" className="showing" id={shot.recording ? "demo" : undefined} keys={[[at, 0]]} view={view} key={shot.src}>
+      <ProductShot shot={shot} />
+    </Beat>
+  );
 
   return (
-    <main id="main-content" className="casePage">
-      <header className="caseHero">
-        <div className="caseTopline">
-          <Link href="/#work">← Selected work</Link>
-          <span>{project.number} / {projectTotal}</span>
-        </div>
-        <div className="caseTitleGrid">
-          <div>
-            <p className="sectionKicker">{project.category}</p>
+    <main id="main-content" data-chapter={project.title}>
+      <article className="scene walk" data-stage={project.stage} data-part="work">
+        <Still id={project.stage} />
+        <Names of={project} />
+        <Beat as="header" {...play(walk.title)}>
+          <div className="chapter opening" data-words="opening">
             <h1>{project.title}</h1>
+            <p>{project.summary}</p>
+            <dl className="facts">
+              <dt>My part</dt>
+              <dd>{project.part}</dd>
+              {project.origin ? (
+                <>
+                  <dt>Builds on</dt>
+                  <dd>
+                    <Out href={project.origin.url}>{project.origin.name}</Out>
+                  </dd>
+                </>
+              ) : null}
+              {project.data ? (
+                <>
+                  <dt>Data</dt>
+                  <dd>
+                    <Out href={project.data.url}>{project.data.name}</Out>
+                  </dd>
+                </>
+              ) : null}
+              <dt>When</dt>
+              <dd>{project.date}</dd>
+              {project.stack ? (
+                <>
+                  <dt>Built with</dt>
+                  <dd>
+                    <Listed names={project.stack} />
+                  </dd>
+                </>
+              ) : null}
+              {project.connects ? (
+                <>
+                  <dt>Databases</dt>
+                  <dd>
+                    <Listed names={project.connects} />
+                  </dd>
+                </>
+              ) : null}
+            </dl>
+            <Links project={project} />
           </div>
-          <p>{project.strapline}</p>
-        </div>
-        <dl className="caseMeta">
-          <div><dt>Role</dt><dd>{project.role}</dd></div>
-          <div><dt>Date</dt><dd>{project.date}</dd></div>
-          <div><dt>Stack</dt><dd>{project.stack.join(" · ")}</dd></div>
-          <div>
-            <dt>Links</dt>
-            <dd>
-              {project.repository ? <a href={project.repository} target="_blank" rel="noreferrer">Repository ↗</a> : <span>Local build</span>}
-              {project.live ? <a href={project.live} target="_blank" rel="noreferrer">Live demo ↗</a> : null}
-            </dd>
+        </Beat>
+
+        <Beat id="problem" chapter="Problem" {...play(walk.problem)}>
+          <div className="chapter" data-words>
+            <h2>Problem</h2>
+            <p className="lead">{project.problem.statement}</p>
+            <p>{project.problem.detail}</p>
           </div>
-        </dl>
-      </header>
+        </Beat>
 
-      <div className="caseArtifact">
-        <ProjectVisual project={project} priority />
-      </div>
-
-      <section className="caseEvidence" aria-labelledby="evidence-title">
-        <p className="sectionKicker" id="evidence-title">Case in one minute</p>
-        <dl>
-          {project.overview.map((item) => (
-            <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>
-          ))}
-        </dl>
-      </section>
-
-      <div className="caseBody">
-        <aside className="caseRail" aria-label="Case study sections">
-          <span>CASE FILE</span>
-          <a href="#problem"><span className="caseRailFull">01 / Problem</span><span className="caseRailShort">Problem</span></a>
-          <a href="#solution"><span className="caseRailFull">02 / Solution</span><span className="caseRailShort">Solution</span></a>
-          <a href="#how-it-works"><span className="caseRailFull">03 / How it works</span><span className="caseRailShort">Flow</span></a>
-          <a href="#what-i-built"><span className="caseRailFull">04 / What I built</span><span className="caseRailShort">Built</span></a>
-          <a href="#results"><span className="caseRailFull">05 / Results</span><span className="caseRailShort">Results</span></a>
-        </aside>
-
-        <div className="caseNarrative">
-          <div className="caseOpening">
-            <section id="problem" className="caseStorySection caseStorySection-problem">
-              <p className="sectionKicker">01 / Problem</p>
-              <h2>Problem</h2>
-              <p className="caseStatement">{project.problem.statement}</p>
-              <p className="caseDetail">{project.problem.detail}</p>
-            </section>
-
-            <section id="solution" className="caseStorySection caseStorySection-solution">
-              <p className="sectionKicker">02 / Solution</p>
-              <h2>Solution</h2>
-              <p className="caseStatement">{project.solution.statement}</p>
-              <p className="caseDetail">{project.solution.detail}</p>
-            </section>
+        <Beat id="solution" chapter="Solution" {...play(walk.solution)}>
+          <div className="chapter" data-words>
+            <h2>Solution</h2>
+            <p className="lead">{project.solution.statement}</p>
+            <p>{project.solution.detail}</p>
           </div>
+        </Beat>
 
-          <section id="how-it-works" className="caseFlowSection">
-            <div className="caseSectionIntro">
-              <p className="sectionKicker">03 / How it works</p>
-              <h2>How it works</h2>
-              <p>The complete path from input to a finished, inspectable result.</p>
+        {first ? screen(first, walk.solution[1], 2) : null}
+        {run ? (
+          <Beat id="run" keys={[[walk.solution[1], 0]]} view={2}>
+            <div className="chapter" data-words>
+              <h2>{run.title}</h2>
+              <p className="lead">{run.statement}</p>
+              <Session lines={run.session} />
+              <p>{run.detail}</p>
             </div>
-            <CasePipeline projectTitle={project.title} visual={project.visual} stages={project.pipeline} />
-          </section>
+          </Beat>
+        ) : null}
 
-          <section id="what-i-built" className="caseBuiltSection">
-            <div className="caseSectionIntro">
-              <p className="sectionKicker">04 / What I built</p>
-              <h2>What I built</h2>
-              <p>The concrete parts I designed, implemented, and tested.</p>
-            </div>
-            <ol className="contributionList">
-              {project.contributions.map((contribution, index) => (
-                <li key={contribution.title}>
-                  <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-                  <h3>{contribution.title}</h3>
-                  <p>{contribution.body}</p>
+        <section id="how-it-works" data-chapter="How it works">
+          <h2 className="chapter stepsTitle">How it works</h2>
+          <ol className="steps">
+            {steps.map((step, i) => (
+              <Beat as="li" {...play(walk.steps[i])} key={step.title}>
+                <div className="chapter" data-words>
+                  <p className="kicker" aria-hidden="true">
+                    How it works, step {i + 1} of {steps.length}
+                  </p>
+                  <h3>{step.title}</h3>
+                  <p>{step.detail}</p>
+                  {step.command ? <Session lines={step.reply ? [["typed", step.command], ["said", step.reply]] : [["typed", step.command]]} /> : null}
+                  {step.otherwise ? <p className="otherwise">{step.otherwise}</p> : null}
+                </div>
+              </Beat>
+            ))}
+          </ol>
+        </section>
+
+        <Beat id="what-i-built" chapter="What I built" {...play(walk.built)}>
+          <div className="chapter" data-words>
+            <h2>What I built</h2>
+            <ul className="built">
+              {project.built.map((item) => (
+                <li key={item.title}>
+                  <h3>{item.title}</h3>
+                  <p>{item.body}</p>
                 </li>
               ))}
-            </ol>
-          </section>
+            </ul>
+          </div>
+        </Beat>
 
-          <section id="results" className="caseResultsSection">
-            <div className="caseSectionIntro caseSectionIntro-inverse">
-              <p className="sectionKicker">05 / Results</p>
-              <h2>Results</h2>
-              <p>What the finished system demonstrates through working behavior, tests, and project artifacts.</p>
-            </div>
-            <div className="caseResultsGrid">
-              <ul className="resultList">
-                {project.results.map((result) => <li key={result}>{result}</li>)}
-              </ul>
-              <figure className={`caseSecondaryImage ${project.evidenceImage.fit === "contain" ? "caseSecondaryImage-contain" : ""}`}>
-                <div>
-                  <Image
-                    data-case-evidence-image
-                    src={project.evidenceImage.src}
-                    alt={project.evidenceImage.alt}
-                    fill
-                    loading="eager"
-                    sizes="(max-width: 900px) 100vw, 760px"
-                  />
-                </div>
-                <figcaption>{project.evidenceImage.caption}</figcaption>
-              </figure>
-            </div>
-          </section>
-        </div>
-      </div>
+        {others.map((shot) => screen(shot, walk.built[1], built))}
 
-      <nav className="nextCase" aria-label="Next case study">
-        <span>Next case study</span>
-        <Link href={`/work/${nextProject.slug}`}>
-          <strong>{nextProject.title}</strong>
-          <small>{nextProject.strapline}</small>
-          <i aria-hidden="true">↗</i>
-        </Link>
+        <Beat id="results" chapter="Results" {...play(walk.results)} view={built + 1}>
+          <div className="chapter" data-words>
+            <h2>Results</h2>
+            <p className="lead">{results.statement}</p>
+            {results.figures ? (
+              <dl className="figures">
+                {results.figures.map((figure) => (
+                  <div key={figure.value}>
+                    <dt>{figure.label}</dt>
+                    <dd>{figure.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+            <ul className="results">
+              {results.list.map((result) => (
+                <li key={result}>{result}</li>
+              ))}
+            </ul>
+            <Links project={project} end />
+          </div>
+        </Beat>
+      </article>
+
+      <nav className="scene onward" id="next" aria-label="Next case study" data-stage={next.stage} data-part="work" data-chapter="Next">
+        <Still id={next.stage} />
+        <Act keys={[[0, 0]]} />
+        <Pinned>
+          <div className="chapter" data-words>
+            <p className="kicker">Next on the walk</p>
+            <h2>
+              <Link href={`/work/${next.slug}`}>{next.title}</Link>
+            </h2>
+            <p>{next.line}.</p>
+            <p className="links">
+              <Link href="/#work">All work</Link>
+              <a href={profile.resume}>Résumé (PDF)</a>
+            </p>
+            <p className="write">
+              Or write to me: <a href={`mailto:${profile.email}`}>{profile.email}</a>
+            </p>
+          </div>
+        </Pinned>
       </nav>
     </main>
   );

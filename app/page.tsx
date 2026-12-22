@@ -1,329 +1,254 @@
 import Link from "next/link";
-import { preload } from "react-dom";
-import { ParticleWordScene } from "@/components/ParticleWordScene";
-import HimanshuProfileCard from "@/components/profile/HimanshuProfileCard";
-import { HomeRuntime } from "@/components/portfolio/HomeRuntime";
-import { ProjectMedia } from "@/components/portfolio/ProjectMedia";
-import { WorkGallery } from "@/components/portfolio/WorkGallery";
-import { capabilities, certificates, profile, projects } from "@/lib/portfolio";
-import styles from "./HomePage.module.css";
+import { Names } from "@/components/film/Names";
+import { Act, Beat, Pinned } from "@/components/film/Pinned";
+import { Still } from "@/components/film/Still";
+import { Out } from "@/components/Out";
+import { Proof } from "@/components/ProductShot";
+import { ACTS, beside, PACE, story } from "@/lib/acts";
+import { about, certificates, contact, credits, dvindex, enlab, profile, projects, type Caption, type Project } from "@/lib/portfolio";
 
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "Person",
   name: profile.name,
   jobTitle: profile.role,
+  owns: { "@type": "Product", name: dvindex.title, url: dvindex.site, description: dvindex.line },
   email: `mailto:${profile.email}`,
   sameAs: [profile.github, profile.linkedin],
-  alumniOf: {
-    "@type": "CollegeOrUniversity",
-    name: "Lovely Professional University",
-  },
+  alumniOf: { "@type": "CollegeOrUniversity", name: "Lovely Professional University" },
   knowsAbout: ["Software engineering", "Agentic AI engineering", "Data science", "Applied machine learning"],
 };
 
-export default function HomePage() {
-  preload("/model/hello-particles.bin", {
-    as: "fetch",
-    crossOrigin: "anonymous",
-    type: "application/octet-stream",
-  });
+type Row = { href: string; title: string; kind: string; line: string };
+const row = ({ stage, title, kind, line }: Project): Row => ({ href: `#${stage}`, title, kind, line });
+/** Their own product first and largest, then the job, then the smaller projects. */
+const [big, ...small] = projects;
+const main: readonly Row[] = [row(big), { href: "#enlab", title: enlab.title, kind: enlab.kind, line: enlab.line }];
 
+function Rows({ list, className }: { list: readonly Row[]; className?: string }) {
   return (
-    <HomeRuntime>
-      <main className={styles.home} id="main-content" data-home-root>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-        <section className={`${styles.studioHero} ${styles.kineticHero}`} aria-labelledby="hero-title" data-v8-hero>
-          <ParticleWordScene />
-          <div className={styles.kineticGrid} aria-hidden="true" />
+    <ul className={className}>
+      {list.map((item) => (
+        <li key={item.href}>
+          <a href={item.href}>
+            <strong>{item.title}</strong> <em>{item.kind}</em>
+            <span>{item.line}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-          <div className={styles.studioHeroMeta}>
-            <p className={styles.studioHeroRole}>Software,<br />Agentic AI &amp; Data</p>
-            <p className={styles.studioHeroPrinciple}>System design first.<br />Tested delivery.</p>
-            <p className={styles.studioHeroBio}>
-              I build dependable software systems, agentic developer tools, and machine-learning
-              applications—from interface and architecture to testing and delivery.
+/** The case study first, then the real thing and whatever else can be looked at. */
+function Links({ project, short = false }: { project: Project; short?: boolean }) {
+  const { live, ranking, repository, screens, site, slug, title } = project;
+  return (
+    <>
+      <Link className="go" href={`/work/${slug}`} aria-label={`Read the ${title} case study`}>
+        Read the case study
+      </Link>
+      {site && !short ? <Out href={site}>Visit {title}</Out> : null}
+      {short && screens[0]?.recording ? <Link href={`/work/${slug}#demo`}>Watch the demo</Link> : null}
+      {live ? <Out href={live}>Try it live</Out> : null}
+      {repository && !(live && short) ? <Out href={repository}>Code on GitHub</Out> : null}
+      {ranking && !short ? (
+        <Out className="quiet" href={ranking.url}>
+          {ranking.text}
+        </Out>
+      ) : null}
+    </>
+  );
+}
+
+/** The first few courses are there to be read, the rest for whoever wants to know. */
+const SHOWN = 3;
+
+/** What the picture is saying, one line at a time, like the subtitles of a film. */
+function Captions({ lines }: { lines: readonly Caption[] }) {
+  return (
+    <ul className="captions">
+      {lines.map((line) => (
+        <li data-words="caption" data-from={line.from} data-to={line.to} key={line.text}>
+          {line.text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Courses({ list }: { list: readonly (typeof certificates)[number][] }) {
+  return (
+    <ul className="courses">
+      {list.map((course) => (
+        <li key={course.url}>
+          <Out href={course.url}>{course.title}</Out>
+          <span>
+            {course.issuer}, {course.date}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * One night, told from stop to stop. Each section is a place in the film (see `world/stages`), with the stops the page makes there
+ * and the words that belong to it. Without the film the same markup is a page of stills.
+ */
+export default function HomePage() {
+  return (
+    <main className="home" id="main-content" data-chapter="Start">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+
+      <section className="scene sceneName" data-stage="name" aria-label="Introduction">
+        <Still id="name" />
+        <Act keys={ACTS.title} />
+        <Pinned>
+          <div className="title" data-words="title" data-to="0.09">
+            <h1>{profile.name}</h1>
+            <p>{profile.intro}</p>
+            <p className="links">
+              <a className="go" href="#work">
+                See the work
+              </a>
+              <a href={profile.resume}>Résumé (PDF)</a>
             </p>
           </div>
-
-          <div className={styles.studioHeroClaim}>
-            <h1 id="hero-title">Software, AI agents &amp; data products.</h1>
+        </Pinned>
+        <Act id="work" keys={ACTS.work} />
+        <Pinned>
+          <div className="words workList" data-words data-from="0.5">
+            <h2>Work</h2>
+            <Rows list={main} />
+            <h3>Smaller projects</h3>
+            <Rows list={small.map(row)} className="small" />
           </div>
+        </Pinned>
+      </section>
 
-          <div className={styles.studioHeroUtility}>
-            <a data-primary-action href="#work">
-              View selected work <span aria-hidden="true">↓</span>
-            </a>
-            <span aria-hidden="true">Selected work · 01 product / 03 projects</span>
-          </div>
-        </section>
-
-        <section className={styles.about} id="about" aria-labelledby="about-title">
-          <div className={styles.opticalRelay} aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </div>
-          <div className={`${styles.sectionFrame} ${styles.aboutGrid}`}>
-            <div className={styles.profileCardWrap}>
-              <HimanshuProfileCard
-                behindGlowEnabled
-                handle=""
-                showIconPattern={false}
-                showUserInfo
-              />
-            </div>
-
-            <div className={styles.aboutCopy}>
-              <p className={styles.kicker}><span>01</span> About</p>
-              <h2 id="about-title">I work across software, AI agents, and data.</h2>
-              <div className={styles.aboutLead}>
-                <p>
-                  I&apos;m Himanshu Kumar, a software engineer who likes taking a product from an unclear problem to a
-                  working interface, dependable system rules, and tested behavior.
-                </p>
-                <p>
-                  My projects include a coding-agent workflow, an inventory application, and an educational
-                  credit-risk tool. Each one shows the real interface, the engineering choices, and the limits of the result.
-                </p>
-              </div>
-            </div>
-
-            <div className={styles.practiceList} aria-label="Areas of practice">
-              {capabilities.map((capability, index) => (
-                <article className={styles.practiceRow} key={capability.title}>
-                  <span>{String(index + 1).padStart(2, "0")}</span>
-                  <h3>{capability.title}</h3>
-                  <p>{capability.copy}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className={styles.work} id="work" aria-labelledby="work-title">
-          <div className={styles.sectionFrame}>
-            <header className={styles.workHeader}>
-              <div>
-                <p className={styles.kicker}><span>02</span> Selected work · 2025–2026</p>
-                <h2 id="work-title">Products with a visible job to do.</h2>
-              </div>
-              <p>
-                A data workspace, an agent workflow, an inventory system, and an explained machine-learning app.
-                Explore the product or open a project case study.
-              </p>
-            </header>
-
-            <WorkGallery
-              productCount={1}
-              projectCount={projects.length}
-              products={(
-                <div className={styles.projectGrid}>
-                  <article className={`${styles.projectCard} ${styles.projectLead}`} data-product-card>
-                    <a
-                      aria-label="Visit DVIndex (opens in a new tab)"
-                      className={styles.mediaLink}
-                      data-project-action
-                      href="https://dvindex.co.in"
-                      rel="noreferrer"
-                      target="_blank"
-                    >
-                      <ProjectMedia
-                        alt="DVIndex demo preview showing a customer-churn question, connected data sources, and an analysis plan."
-                        label="DVIndex"
-                        number="Product 01"
-                        primary="/work/dvindex-preview.jpg"
-                        sizes="(max-width: 760px) 100vw, 72vw"
-                      />
-                    </a>
-                    <div className={styles.projectCopy}>
-                      <p className={styles.projectMeta}>
-                        <span>Product · AI workspace</span>
-                        <span>Aug–Sep 2026</span>
-                      </p>
-                      <h3>DVIndex</h3>
-                      <p>AI workspace for data work. Connect your data, investigate business questions, and get evidence-backed analysis.</p>
-                      <a
-                        className={styles.productRecognition}
-                        href="https://github.com/ucbepic/DataAgentBench/blob/6ad9d689393ff13b51a6bdcc0b98d1d4d8209f36/README.md#-leaderboard"
-                        rel="noreferrer"
-                        target="_blank"
-                      >
-                        <span aria-hidden="true">↗</span> #5 on DataAgentBench · Oct 2026
-                        <span className="srOnly"> (opens in a new tab)</span>
-                      </a>
-                      <div className={styles.projectLinks}>
-                        <a
-                          className={styles.projectAction}
-                          data-project-action
-                          href="https://dvindex.co.in"
-                          rel="noreferrer"
-                          target="_blank"
-                        >
-                          Visit DVIndex <span aria-hidden="true">↗</span>
-                          <span className="srOnly"> (opens in a new tab)</span>
-                        </a>
-                      </div>
-                    </div>
-                  </article>
-                </div>
-              )}
-              projects={(
-                <div className={styles.projectGrid}>
-                  {projects.map((project, index) => (
-                      <article
-                        className={`${styles.projectCard} ${index === 0 ? styles.projectLead : ""}`}
-                        data-project-card
-                        key={project.slug}
-                      >
-                        <Link
-                          aria-label={`Read the ${project.title} case study`}
-                          className={styles.mediaLink}
-                          data-project-action
-                          href={`/work/${project.slug}`}
-                        >
-                          <ProjectMedia
-                            alt={project.imageAlt}
-                            label={project.title}
-                            number={project.number}
-                            primary={project.image}
-                            priority={index === 0}
-                            sizes={index === 0
-                              ? "(max-width: 760px) 100vw, 72vw"
-                              : "(max-width: 760px) 100vw, 46vw"}
-                          />
-                        </Link>
-
-                        <div className={styles.projectCopy}>
-                          <p className={styles.projectMeta}>
-                            <span>{project.category}</span>
-                            <span>{project.date}</span>
-                          </p>
-                          <h3>{project.title}</h3>
-                          <p>{project.strapline}</p>
-                          <p className={styles.projectStack}>{project.stack.join(" · ")}</p>
-                          <div className={styles.projectLinks}>
-                            <Link className={styles.projectAction} data-project-action href={`/work/${project.slug}`}>
-                              Read case study <span aria-hidden="true">↗</span>
-                            </Link>
-                            {project.repository ? (
-                              <a
-                                className={styles.projectAction}
-                                data-project-action
-                                href={project.repository}
-                                rel="noreferrer"
-                                target="_blank"
-                              >
-                                GitHub <span aria-hidden="true">↗</span>
-                                <span className="srOnly"> (opens in a new tab)</span>
-                              </a>
-                            ) : null}
-                          </div>
-                        </div>
-                      </article>
-                  ))}
-                </div>
-              )}
-            />
-          </div>
-        </section>
-
-        <section className={styles.experience} id="experience" aria-labelledby="experience-title">
-          <div className={`${styles.sectionFrame} ${styles.experienceGrid}`}>
-            <div>
-              <p className={styles.kicker}><span>03</span> Experience · 2026</p>
-              <h2 id="experience-title">AI tools for embedded engineering.</h2>
-              <div className={styles.roleCard}>
-                <strong>Software Developer · Enlab</strong>
-                <span>Agentic AI · Embedded tooling · System design</span>
-              </div>
-              <p className={styles.experienceIntro}>
-                I worked on software that helps an AI assistant understand embedded projects and support setup,
-                code generation, building, flashing, and debugging.
-              </p>
-              <ul className={styles.experiencePoints}>
-                <li>Parsed projects from STM32Cube, PlatformIO, Arduino, ESP-IDF, and Zephyr.</li>
-                <li>Structured board, framework, dependency, build, flash, and debug settings for the assistant.</li>
-                <li>Built PCB helpers for component selection and pin, footprint, and manufacturer checks.</li>
-              </ul>
-            </div>
-
-          </div>
-        </section>
-
-        <section className={styles.certifications} id="certifications" aria-labelledby="certifications-title">
-          <div className={styles.sectionFrame}>
-            <header className={styles.certificateHeader}>
-              <div>
-                <p className={styles.kicker}><span>04</span> Certifications · 2024–2025</p>
-                <h2 id="certifications-title">Certifications</h2>
-              </div>
-              <p>
-                Verified coursework across agentic AI, machine learning, data tools, and algorithms.
-                Each entry links to the original certificate.
-              </p>
-            </header>
-
-            <div className={styles.certificateLedger}>
-              {certificates.map((certificate, index) => (
-                <a
-                  aria-label={`View certificate: ${certificate.title}`}
-                  className={styles.certificateRow}
-                  data-certificate
-                  href={certificate.url}
-                  key={certificate.url}
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  <span className={styles.certificateNumber}>{String(index + 1).padStart(2, "0")}</span>
-                  <span className={styles.certificateCopy}>
-                    <strong>{certificate.title}</strong>
-                    <span>{certificate.issuer}</span>
-                  </span>
-                  <time>{certificate.date}</time>
-                  <span className={styles.certificateAction} aria-hidden="true">View ↗</span>
-                  <span className="srOnly"> (opens in a new tab)</span>
-                </a>
-              ))}
-            </div>
-          </div>
-        </section>
-
+      {projects.map((project) => (
         <section
-          className={styles.contact}
-          data-glass-zone="contact"
-          id="contact"
-          aria-labelledby="contact-title"
+          className={`scene project scene${project.stage[0].toUpperCase()}${project.stage.slice(1)}`}
+          id={project.stage}
+          data-chapter={project.title}
+          data-stage={project.stage}
+          data-part="work"
+          key={project.slug}
+          aria-labelledby={`${project.stage}-title`}
         >
-          <div className={`${styles.sectionFrame} ${styles.contactInner}`}>
-            <div className={styles.contactCopy}>
-              <p className={styles.kicker}><span>05</span> Contact</p>
-              <h2 id="contact-title">Open to thoughtful engineering work.</h2>
-              <p className={styles.contactIntro}>
-                I&apos;m open to software engineering, agentic AI, and data science roles. If you&apos;re building a
-                product, improving a system, or assembling an engineering team, I&apos;d be glad to hear about it.
+          <Still id={project.stage} />
+          <Names of={project} />
+          <Act keys={beside(project)} />
+          <Pinned>
+            <div className="words" data-words data-to={PACE[project.stage]!.away}>
+              <h2 id={`${project.stage}-title`}>{project.claim}</h2>
+              <p>{project.pitch ?? project.summary}</p>
+              <p className="about">
+                {project.kind}, {project.date.replace(/^Since/, "since")}
               </p>
-              <a className={styles.email} href={`mailto:${profile.email}`}>
-                {profile.email} <span aria-hidden="true">↗</span>
-              </a>
+              <p className="links">
+                <Links project={project} />
+              </p>
             </div>
-
-            <footer className={styles.footer}>
-              <p>{profile.name} · 2026</p>
-              <nav aria-label="Social links">
-                <a href={profile.github} target="_blank" rel="noreferrer">
-                  GitHub<span className="srOnly"> (opens in a new tab)</span>
-                </a>
-                <a href={profile.linkedin} target="_blank" rel="noreferrer">
-                  LinkedIn<span className="srOnly"> (opens in a new tab)</span>
-                </a>
-                <a href={profile.resume} download>Resume ↓</a>
-              </nav>
-              <a href="#main-content">Back to top <span aria-hidden="true">↑</span></a>
-            </footer>
-          </div>
+          </Pinned>
+          <Act keys={story(project)} />
+          {project.captions ? <Captions lines={project.captions} /> : null}
+          <Pinned>
+            <Proof shot={project.shot} ending={project.ending}>
+              <Links project={project} short />
+            </Proof>
+          </Pinned>
         </section>
-      </main>
-    </HomeRuntime>
+      ))}
+
+      <section className="scene sceneStorm" data-stage="storm" data-part="about" aria-labelledby="about-title">
+        <Still id="storm" />
+        <Act id="about" chapter="About me" keys={ACTS.face} />
+        <Captions lines={about.captions.storm} />
+        <Pinned>
+          <div className="words" data-words="face" data-from="0.24">
+            <h2 id="about-title">{about.heading}</h2>
+            <p>{about.body}</p>
+          </div>
+        </Pinned>
+      </section>
+
+      {/* out of the storm, up to a lit window, and through it */}
+      <div className="scene sceneWindow" data-stage="window" data-part="about">
+        <Still id="window" />
+        <Act keys={ACTS.window} />
+        <Captions lines={about.captions.window} />
+      </div>
+
+      {/* every chapter is a wall of the room, where its name glows on the timber */}
+      <section className="scene sceneRoom" data-stage="room" data-part="about" aria-label="Work, degree, courses and tools">
+        <Still id="room" />
+        <Beat as="div" id="enlab" chapter="Experience" keys={[[0, 0], [0.2, 2.4]]}>
+          <div className="wall" data-words="wall">
+            <h2 className="glows">{enlab.title}</h2>
+            <p className="when">{enlab.role}</p>
+            {enlab.body.map((text) => (
+              <p key={text}>{text}</p>
+            ))}
+          </div>
+        </Beat>
+        <Beat as="div" id="education" chapter="Education" keys={[[0.32, 0], [0.47, 2]]}>
+          <div className="wall" data-words="wall">
+            <h2 className="glows">Degree</h2>
+            <p>{about.degree}</p>
+            <h3>Courses</h3>
+            <Courses list={certificates.slice(0, SHOWN)} />
+            <details>
+              <summary>{certificates.length - SHOWN} more</summary>
+              <Courses list={certificates.slice(SHOWN)} />
+            </details>
+          </div>
+        </Beat>
+        <Beat as="div" className="low" id="tools" chapter="Tools" keys={[[0.6, 0], [0.76, 2]]}>
+          <div className="wall tools" data-words="wall">
+            <h2>Tools I use</h2>
+            <p className="glows">{about.tools}</p>
+            <p>{about.also}</p>
+          </div>
+        </Beat>
+        <Beat as="div" keys={[[0.9, 0], [1, 0.7]]} passing />
+      </section>
+
+      <section className="scene sceneDawn" data-stage="dawn" data-part="contact" aria-labelledby="contact-title">
+        <Still id="dawn" />
+        <Act chapter="Map" keys={ACTS.above} />
+        <Act id="contact" chapter="Contact" keys={ACTS.contact} />
+        <Pinned>
+          {/* the places of the night, seen from above */}
+          <nav className="places" aria-label="Back to a place">
+            {projects.map(({ stage, title }) => (
+              <a className="filmLabel" data-label={`dawn:${stage}`} href={`#${stage}`} key={stage}>
+                <b>{title}</b>
+              </a>
+            ))}
+            <a className="filmLabel" data-label="dawn:room" href="#about">
+              <b>About me</b>
+            </a>
+          </nav>
+          <div className="words" data-words="last" data-from="0.79">
+            <h2 id="contact-title">{contact.heading}</h2>
+            <p>{contact.body}</p>
+            <a className="email" href={`mailto:${profile.email}`}>
+              {profile.email}
+            </a>
+            <p className="links">
+              <Out href={profile.linkedin}>LinkedIn</Out>
+              <Out href={profile.github}>GitHub</Out>
+              <a href={profile.resume}>Résumé (PDF)</a>
+            </p>
+          </div>
+          <footer className="credits" data-words="credits" data-from="0.83">
+            <p>{credits.ridge}</p>
+            <a href="#main-content">Back to the start</a>
+          </footer>
+        </Pinned>
+      </section>
+    </main>
   );
 }

@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Azeret_Mono, Newsreader, Schibsted_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import Script from "next/script";
+import { Film } from "@/components/film/Film";
+import { CHOOSE } from "@/components/film/mode";
+import { HashHistory } from "@/components/HashHistory";
 import { SiteHeader } from "@/components/SiteHeader";
 import { profile } from "@/lib/portfolio";
 import { siteUrl } from "@/lib/site";
@@ -8,73 +11,44 @@ import "./globals.css";
 
 const googleAnalyticsId = "G-E16DF8VNBS";
 
-const display = Newsreader({
-  subsets: ["latin"],
-  variable: "--font-display",
+const anek = localFont({
+  src: "./fonts/anek-latin.woff2",
+  weight: "400 700",
+  variable: "--font",
   display: "swap",
+  adjustFontFallback: "Arial",
+  declarations: [{ prop: "font-stretch", value: "100% 125%" }],
 });
 
-const sans = Schibsted_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const mono = Azeret_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-  display: "swap",
-});
+const title = `${profile.name}, software engineer and founder of DVIndex`;
+const description = "Software engineer and founder of DVIndex, an AI data engineer that works across your databases and shows its work. See DVIndex and three smaller projects.";
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
-  title: {
-    default: `Himanshu Kumar — ${profile.role}`,
-    template: "%s — Himanshu Kumar",
-  },
-  description:
-    "Software Engineer and Agentic AI Engineer building developer tools, software products, and data-science applications.",
-  applicationName: "Himanshu Kumar — Portfolio",
+  title: { default: title, template: `%s, ${profile.name}` },
+  description,
+  applicationName: profile.name,
   authors: [{ name: profile.name }],
   alternates: { canonical: "/" },
   icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }] },
-  keywords: [
-    "Himanshu Kumar",
-    "software engineer",
-    "agentic AI engineer",
-    "data science",
-    "Next.js",
-    "TypeScript",
-    "Python",
-    "machine learning",
-  ],
-  openGraph: {
-    title: `Himanshu Kumar — ${profile.role}`,
-    description: "Software engineering, agentic AI engineering, and data science projects.",
-    type: "website",
-    url: "/",
-    siteName: "Himanshu Kumar — Portfolio",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `Himanshu Kumar — ${profile.role}`,
-    description: "Software engineering, agentic AI engineering, and data science projects.",
-  },
+  openGraph: { title, description, type: "website", url: "/", siteName: profile.name },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 export const viewport: Viewport = {
-  colorScheme: "dark light",
-  themeColor: "#b9d9ec",
+  colorScheme: "dark",
+  themeColor: "#0b1628",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
+    <html lang="en" className={anek.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: CHOOSE }} />
+      </head>
       <body>
-        <Script
-          src={`https://www.googletagmanager.com/gtag/js?id=${googleAnalyticsId}`}
-          strategy="afterInteractive"
-        />
+        <Script src={`https://www.googletagmanager.com/gtag/js?id=${googleAnalyticsId}`} strategy="afterInteractive" />
         <Script id="google-analytics" strategy="afterInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
@@ -87,6 +61,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           Skip to main content
         </a>
         <SiteHeader />
+        <Film />
+        <HashHistory />
         {children}
       </body>
     </html>

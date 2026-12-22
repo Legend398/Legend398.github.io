@@ -13,16 +13,13 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "next build && playwright test --project=chromium",
-    "verify": "npm run lint && npm run typecheck && npm run test:e2e",
-    "verify:pages": "npm run build:pages && node scripts/verify-pages-export.mjs"
+    "test:e2e": "npm run build:pages && playwright test --project=chromium",
+    "verify": "npm run lint && npm run typecheck && npm run verify:pages && playwright test --project=chromium",
+    "verify:pages": "npm run build:pages && node scripts/verify-pages-export.mjs",
+    "preview:pages": "node scripts/serve-pages.mjs"
   },
   "dependencies": {
-    "@react-three/drei": "10.7.7",
-    "@react-three/fiber": "9.7.0",
-    "lenis": "1.3.26",
     "next": "^16.3.0",
-    "ogl": "1.0.11",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "three": "0.185.1"
