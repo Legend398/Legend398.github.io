@@ -53,7 +53,7 @@ test("the DVIndex result says where it comes from, when, and what it ran on", as
   const results = page.locator("#results");
   await expect(results).toContainText("5th of 44 on DataAgentBench");
   await expect(results).toContainText("2 October 2026");
-  await expect(results).toContainText("the test’s own hints and prompts I tuned");
+  await expect(results).toContainText("the hints that come with the test and prompts that I tuned");
   await expect(results).toContainText("I reran seven questions after fixes");
   await expect(results.getByRole("link", { name: /See the ranking/ })).toHaveAttribute("href", /^https:\/\/github\.com\/ucbepic\/DataAgentBench\/blob\/[0-9a-f]{40}\//);
   await expect(results.getByRole("link", { name: /See the evidence/ })).toHaveAttribute("href", "https://github.com/Legend398/dvindex-benchmark-evidence");

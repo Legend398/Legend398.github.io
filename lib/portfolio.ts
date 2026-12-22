@@ -4,7 +4,7 @@ export const profile = {
   name: "Himanshu Kumar",
   role: "Software engineer",
   intro: "Software engineer and founder of DVIndex, an AI data engineer. Open to roles.",
-  email: "hk270941@gmail.com",
+  email: "himanshukumar8213321@gmail.com",
   github: "https://github.com/Legend398",
   linkedin: "https://www.linkedin.com/in/himanshu-kumar70",
   resume: "/Himanshu-Kumar-Resume-2026.pdf",
@@ -93,6 +93,7 @@ export const dvindex = {
   part: "Founder. I design and build it, from the interface and the agent to how results are checked",
   kind: "Founder",
   date: "Since August 2026, now in beta",
+  stack: ["LangChain", "hybrid RAG with reranking", "SQL and Python tools"],
   connects: ["Snowflake", "PostgreSQL", "MongoDB", "DuckDB", "SQLite"],
   site: "https://dvindex.co.in",
   ranking: {
@@ -102,7 +103,7 @@ export const dvindex = {
   evidence: "https://github.com/Legend398/dvindex-benchmark-evidence",
   captions: [
     { from: 0.147, to: 0.24, text: "You ask: which high-value customers might leave this month?" },
-    { from: 0.253, to: 0.347, text: "Two databases can help. One knows what they pay, the other if they still come." },
+    { from: 0.253, to: 0.347, text: "Two databases can help. One knows what they pay, the other if they still log in." },
     { from: 0.36, to: 0.44, text: "Each one holds only part of the answer." },
     { from: 0.46, to: 0.505, text: "So DVIndex writes one query across both and joins the results." },
     { from: 0.52, to: 0.61, text: "Together they answer it. In the demo, 38 customers are at high risk." },
@@ -120,7 +121,7 @@ export const dvindex = {
   problem: {
     statement: "One question, and the answer is spread over several databases.",
     detail:
-      "Which high-value customers might leave this month? Billing knows what they pay. Product usage knows if they still come. Neither can answer alone, and table names don’t explain how a company works.",
+      "Which high-value customers might leave this month? Billing knows what they pay. Product usage knows if they still log in. Neither can answer alone, and table names don’t explain how a company works.",
   },
   solution: {
     statement: "Say what you need. DVIndex finds the data, runs the analysis and shows its work.",
@@ -145,25 +146,29 @@ export const dvindex = {
   inputs: ["Risk score", "Customer health", "Dashboard"],
   built: [
     { title: "The workspace", body: "Chat, lineage, pipelines and connections in one place. The plan, the query and the result stay visible." },
-    { title: "The agent", body: "It works across connected databases, runs SQL and Python, and keeps the code, the results and the source records together." },
+    { title: "The agent", body: "It plans the steps, then calls SQL and Python tools across the connected databases. Every tool has limited permissions, and its results are typed, so a later step can use them again." },
     {
       title: "The company’s own knowledge",
-      body: "Teams add their business rules, metric definitions, documentation and known data issues. The agent uses them to read a request, choose the right data and say what it assumed.",
+      body: "Teams add their business rules, metric definitions, documentation and known data issues. Hybrid RAG, built with LangChain, searches them by word and by meaning, then reranks what it finds. Each definition is linked to the tables it is about.",
     },
     {
       title: "The checks",
       body: "Every finding shows where it came from. For changes in dbt, it traces which columns and tables depend on them, and points out missing checks before anything is applied.",
     },
+    {
+      title: "The evaluation",
+      body: "54 questions, five tries each. All 270 runs keep their steps, prompts and settings, so a wrong answer can be traced and the test can be repeated.",
+    },
   ],
   results: {
-    statement: "5th of 44 on DataAgentBench, a public test for AI data agents.",
+    statement: "5th of 44 on DataAgentBench, a public test for AI data agents, in October 2026.",
     figures: [
       { value: "87.68%", label: "accuracy, averaged over 12 datasets" },
       { value: "238 of 270", label: "answers right: 54 questions, five tries each" },
     ],
     list: [
-      "It ran in OpenCode on GPT-6 Astra, with a second model, Jev 1.13.0, for one dataset. It had the test’s own hints and prompts I tuned, and I reran seven questions after fixes. Every answer, prompt and rerun is public.",
-      "The ranking is from 2\u00a0October\u00a02026. DVIndex is in beta, and anybody can ask for access on its website.",
+      "It ran in OpenCode on GPT-6 Astra, with a second model, Jev 1.13.0, for one dataset. It used the hints that come with the test and prompts that I tuned, and I reran seven questions after fixes. Every answer, prompt and rerun is public.",
+      "The ranking is from 2\u00a0October\u00a02026, ahead of Sarvam Code and Altimate Code. Anybody can ask to join the beta.",
     ],
   },
   screens: [
@@ -306,7 +311,7 @@ export const projects: readonly Project[] = [
       ],
       list: [
         "It needs Git to notice a change. Without Git the workflow still runs, but it can’t tell.",
-        "The original project’s own commands stay as they were, and the repository says which parts are its and which are mine.",
+        "The original project’s own commands stay as they were, and the repository says which parts are original and which are mine.",
       ],
     },
     origin: { name: "Cobus Greyling’s project", url: "https://github.com/cobusgreyling/loop-engineering" },
@@ -514,7 +519,7 @@ export const enlab = {
   title: "Enlab",
   kind: "Job",
   line: "Developer on the founding team, 2026",
-  role: "Software developer, founding team, 2026",
+  role: "Software developer, founding team, February to August 2026",
   body: [
     "Enlab makes an AI coding assistant for embedded development teams.",
     "I wrote the parsers that read STM32Cube, PlatformIO, Arduino, ESP-IDF and Zephyr projects, so the assistant knows the board and can build, flash and debug for it.",
@@ -532,8 +537,8 @@ export const about = {
   },
   degree: "B.Tech in computer science and engineering, Lovely Professional University, 2022 to 2026.",
   /** These glow on the beams of the room. */
-  tools: "Python, TypeScript, C++, C and Java. Next.js, React and Streamlit. SQLite, MySQL and SQL Server.",
-  also: "And in these projects: Node.js, MCP, Git, XGBoost, scikit-learn and pytest.",
+  tools: "Python, TypeScript and SQL. Pandas, NumPy, LangChain and XGBoost. PostgreSQL, DuckDB and React.",
+  also: "Also hybrid RAG, reranking, tool calling, LLM evaluation, Next.js, MCP and Git.",
 } as const;
 
 export const certificates = [
@@ -548,6 +553,12 @@ export const certificates = [
     issuer: "DeepLearning.AI and Stanford Online",
     date: "November 2024",
     url: "https://coursera.org/share/431044c97afc4385f04a9fdd0218d64a",
+  },
+  {
+    title: "Dynamic Programming, Greedy Algorithms",
+    issuer: "University of Colorado Boulder",
+    date: "April 2024",
+    url: "https://coursera.org/share/d276b8738e8d9822625ae1b15a98f0f9",
   },
   {
     title: "Excel Skills for Business",
@@ -568,12 +579,6 @@ export const certificates = [
     url: "https://coursera.org/share/a784802d0811982b65dcb1bf90edccbb",
   },
   {
-    title: "Dynamic Programming, Greedy Algorithms",
-    issuer: "University of Colorado Boulder",
-    date: "April 2024",
-    url: "https://coursera.org/share/d276b8738e8d9822625ae1b15a98f0f9",
-  },
-  {
     title: "Algorithms on Strings",
     issuer: "University of California San Diego",
     date: "February 2024",
@@ -582,7 +587,7 @@ export const certificates = [
 ] as const;
 
 export const contact = {
-  heading: "Open to software engineering, AI agent and data science roles.",
+  heading: "Open to AI engineering, software and data science roles.",
   body: "If you’re building a product or putting a team together, I’d like to hear about it.",
 } as const;
 

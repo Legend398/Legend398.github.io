@@ -115,8 +115,8 @@ for (const slug of cases) {
 }
 
 const resume = "/Himanshu-Kumar-Resume-2026.pdf";
-check(homeLinks.some((a) => a.href === resume), "the home page does not link to the résumé");
-check(read(resume).startsWith("%PDF-"), "the résumé is missing, or it is not a PDF");
+check(homeLinks.some((a) => a.href === resume), "the home page does not link to the resume");
+check(read(resume).startsWith("%PDF-"), "the resume is missing, or it is not a PDF");
 
 // ---- files for machines ---------------------------------------------------------------------------------------------
 

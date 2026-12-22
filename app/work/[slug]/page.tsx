@@ -233,7 +233,7 @@ export default async function WorkPage({ params }: WorkPageProps) {
             <p>{next.line}.</p>
             <p className="links">
               <Link href="/#work">All work</Link>
-              <a href={profile.resume}>Résumé (PDF)</a>
+              <a href={profile.resume}>Resume (PDF)</a>
             </p>
             <p className="write">
               Or write to me: <a href={`mailto:${profile.email}`}>{profile.email}</a>

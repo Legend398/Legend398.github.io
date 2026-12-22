@@ -63,7 +63,7 @@ test("the home page says who this is, what they do and how to reach them", async
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Himanshu Kumar");
   await expect(page.getByText("Software engineer and founder of DVIndex, an AI data engineer. Open to roles.")).toBeVisible();
   await expect(page.getByRole("heading", { name: contact.heading })).toBeVisible();
-  await expect(page.getByRole("link", { name: "hk270941@gmail.com" })).toHaveAttribute("href", "mailto:hk270941@gmail.com");
+  await expect(page.getByRole("link", { name: "himanshukumar8213321@gmail.com" })).toHaveAttribute("href", "mailto:himanshukumar8213321@gmail.com");
   await expect(page.getByRole("link", { name: /^LinkedIn/ })).toHaveAttribute("href", "https://www.linkedin.com/in/himanshu-kumar70");
   await expect(page.getByRole("link", { name: /^GitHub/ })).toHaveAttribute("href", "https://github.com/Legend398");
 });
@@ -76,14 +76,14 @@ for (const [name, open] of [["as stills", openStills], ["while the film loads", 
       page.getByRole("heading", { level: 1 }),
       page.getByText(profile.intro),
       page.getByRole("link", { name: "See the work" }),
-      page.getByRole("main").getByRole("link", { name: /^Résumé/ }).first(),
+      page.getByRole("main").getByRole("link", { name: /^Resume/ }).first(),
     ]) await expect(part).toBeInViewport({ ratio: 1 });
   }
 });
 
-test("the résumé link gives the PDF", async ({ page, request }) => {
+test("the resume link gives the PDF", async ({ page, request }) => {
   await openStills(page, "/");
-  const links = page.getByRole("link", { name: /Résumé/ });
+  const links = page.getByRole("link", { name: /Resume/ });
   await expect(links).toHaveCount(3);
   for (const link of await links.all()) await expect(link).toHaveAttribute("href", "/Himanshu-Kumar-Resume-2026.pdf");
   const answer = await request.get("/Himanshu-Kumar-Resume-2026.pdf");
@@ -209,7 +209,7 @@ test("claims keep the words that make them true", async ({ page }) => {
     ["/", "My extension to an open-source coding-agent project."],
     ["/work/loop-engineering/", "My extension to an open-source coding-agent project."],
     ["/work/dvindex/", "The data is made up."],
-    ["/work/dvindex/", "It had the test’s own hints and prompts I tuned"],
+    ["/work/dvindex/", "It used the hints that come with the test and prompts that I tuned"],
   ]) {
     await openStills(page, path);
     await expect(page.getByText(claim).first(), path).toBeVisible();
@@ -221,7 +221,7 @@ for (const path of pages) {
     await openStills(page, path);
     // everything that was sent, descriptions and data for other machines included
     const sent = await page.content();
-    for (const gone of [/full[- ]stack/i, /Pulsewatch/i, /Innotek/i, /Featured by LPU/i, /limitations/i, /trade[- ]?offs/i, /the honest edge/i, /dependable/i, /thoughtful/i]) {
+    for (const gone of [/résumé/i, /full[- ]stack/i, /Pulsewatch/i, /Innotek/i, /Featured by LPU/i, /limitations/i, /trade[- ]?offs/i, /the honest edge/i, /dependable/i, /thoughtful/i]) {
       expect(sent, `${gone} is on the page`).not.toMatch(gone);
     }
     // house style: no em dashes, no arrows, no dots between words

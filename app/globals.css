@@ -1070,10 +1070,13 @@ html[data-ground="day"] .sceneDawn {
 }
 
 .email {
+  /* small letters on a phone, but always 44 px to press. What is added around them is taken off the distance */
+  --press: max(0.5rem, (2.75rem - 1.2em) / 2);
   display: inline-block;
-  margin: 0.75rem 0 -0.5rem;
-  padding: 0.5rem 0;
-  font-size: clamp(1.4375rem, 3.3vw, 3rem);
+  margin: calc(1.25rem - var(--press)) 0 calc(-1 * var(--press));
+  padding: var(--press) 0;
+  /* the address is 20 times as wide as it is tall, and stays on one line on every screen */
+  font-size: min((100vw - 2 * var(--edge)) / 20, max(1.4375rem, 2.3vw), 2.5rem);
   font-stretch: 125%;
   font-weight: 600;
   line-height: 1.2;
@@ -1474,7 +1477,7 @@ html[data-film="on"] {
 
   .low .wall {
     width: auto;
-    max-width: 46rem;
+    max-width: 48rem;
   }
 
   /* a tablet held upright sees what a phone sees: the sign above, so the words go below it */
@@ -1761,7 +1764,7 @@ html[data-film="on"] {
     }
 
     .sceneDawn .email {
-      margin-top: 0.25rem;
+      margin-top: calc(0.75rem - var(--press));
     }
 
     .credits {
@@ -2539,8 +2542,8 @@ html[data-film="on"] {
     }
 
     .sceneDawn .email {
-      margin-top: 0;
-      font-size: 1.5rem;
+      margin-top: calc(0.5rem - var(--press));
+      font-size: 1.375rem;
     }
 
     /* no room below the words, so beside them */

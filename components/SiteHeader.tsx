@@ -29,7 +29,7 @@ export function SiteHeader() {
         <Home place="about" path={path} data-nav="about">
           About
         </Home>
-        <a href={profile.resume}>Résumé</a>
+        <a href={profile.resume}>Resume</a>
         <Home place="contact" path={path} data-nav="contact">
           Contact
         </Home>

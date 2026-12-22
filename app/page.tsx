@@ -112,7 +112,7 @@ export default function HomePage() {
               <a className="go" href="#work">
                 See the work
               </a>
-              <a href={profile.resume}>Résumé (PDF)</a>
+              <a href={profile.resume}>Resume (PDF)</a>
             </p>
           </div>
         </Pinned>
@@ -240,7 +240,7 @@ export default function HomePage() {
             <p className="links">
               <Out href={profile.linkedin}>LinkedIn</Out>
               <Out href={profile.github}>GitHub</Out>
-              <a href={profile.resume}>Résumé (PDF)</a>
+              <a href={profile.resume}>Resume (PDF)</a>
             </p>
           </div>
           <footer className="credits" data-words="credits" data-from="0.83">
