@@ -72,16 +72,17 @@ for (const [device, options] of [
       await expect(page.locator("html"), "it ends in daylight").toHaveAttribute("data-ground", "day", patient);
 
       // paused in the middle of a scene it stays as it is, and the page goes on from there. Whoever comes back to a scene finds it at its end, so go to it from the beginning
-      const [, , , story] = await stopsOf(page);
+      const [, , , story] = await stopsOf(page), acts = await page.locator("[data-play]").count();
+      const way = () => page.locator(".way").evaluate((line) => Number(line.style.getPropertyValue("--way")));
       await page.evaluate(() => window.scrollTo(0, 0));
       await expectShown(page.getByRole("heading", { level: 1 }), patient.timeout);
+      await expect.poll(way, { message: "the line at the top goes back as well", ...patient }).toBeLessThan(0.05);
       await page.evaluate((y) => window.scrollTo(0, y), story);
-      const way = () => page.locator(".way").evaluate((line) => Number(line.style.getPropertyValue("--way"))), before = await way();
       await expectShown(page.getByText(projects[0].captions![0].text), patient.timeout);
       await pressPause(page);
       await still(page);
       await expectShown(page.getByText(projects[0].captions![0].text), patient.timeout);
-      expect(await way(), "the line at the top has filled while the scene was playing, without anybody scrolling").toBeGreaterThan(before);
+      expect(await way(), "the line fills while a scene plays, and nobody has to scroll for that").toBeGreaterThan(3 / (acts - 1));
       expect(await page.evaluate(() => scrollY), "the page is where the film is").toBeGreaterThan(story);
       await pressPause(page);
       await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { message: "it plays on at its own stop", ...patient }).toBe(story);
