@@ -8,7 +8,7 @@ const night = "#0b1628";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${profile.name}, software engineer`,
+    name: `${profile.name}, founder of DVIndex`,
     short_name: "Himanshu",
     description: profile.intro,
     start_url: "/",

@@ -22,13 +22,15 @@ export async function generateMetadata({ params }: WorkPageProps): Promise<Metad
   const { slug } = await params;
   const project = getProject(slug);
   if (!project) return {};
-  const images = [{ url: "/opengraph-image.jpg", width: 1200, height: 630, alt: `${profile.name}, ${profile.role.toLowerCase()}` }];
+  // a search result shows its poster line as well: “DVIndex: All your databases. One IDE”
+  const title = `${project.title}: ${project.claim.replace(/\.$/, "")}`;
+  const images = [{ url: "/opengraph-image.jpg", width: 1200, height: 630, alt: `${profile.name}, founder of DVIndex` }];
   return {
-    title: project.title,
+    title,
     description: project.summary,
     alternates: { canonical: `/work/${project.slug}` },
-    openGraph: { title: project.title, description: project.summary, url: `/work/${project.slug}`, type: "article", images },
-    twitter: { card: "summary_large_image", title: project.title, description: project.summary, images },
+    openGraph: { title, description: project.summary, url: `/work/${project.slug}`, type: "article", images },
+    twitter: { card: "summary_large_image", title, description: project.summary, images },
   };
 }
 
@@ -41,7 +43,7 @@ function Links({ project, end = false }: { project: Project; end?: boolean }) {
     live ? { href: live, text: "Try it live" } : null,
     repository ? { href: repository, text: "Code on GitHub" } : null,
     ranking && end ? { href: ranking.url, text: "See the ranking" } : null,
-    evidence && end ? { href: evidence, text: "See the evidence" } : null,
+    evidence && end ? { href: evidence, text: "See all 270 runs" } : null,
   ].filter((link) => link !== null);
   return (
     <p className="links">
@@ -236,7 +238,7 @@ export default async function WorkPage({ params }: WorkPageProps) {
               <a href={profile.resume}>Resume (PDF)</a>
             </p>
             <p className="write">
-              Or write to me: <a href={`mailto:${profile.email}`}>{profile.email}</a>
+              Bring me your hardest problem: <a href={`mailto:${profile.email}`}>{profile.email}</a>
             </p>
           </div>
         </Pinned>

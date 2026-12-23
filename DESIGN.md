@@ -45,6 +45,7 @@ There are two lights. The moon is cold and belongs to everybody: the visitor can
 - The lantern, a lighthouse that has an answer, a box that has been reserved, a lamp that has been passed, the words in the room that are being talked about: they are lit while they count and dark when they do not.
 - A train has signals of its own: green while the pass counts, red when it does not. Red is also what the last lamps of the bridge turn to. That is all the red and green there is.
 - Nothing else is warm. No second accent colour, no warm decoration.
+- Ice blue (`--ice`) is kept for two things: the thin line at the top, and the rank under the headline of DVIndex. It is the one line on the site that shouts, so nothing else may have its colour.
 - On the page, `--lamp` marks what has the focus, what is under the pointer and what is selected. Nothing else.
 - In the morning nobody needs the lantern. Words turn from light to dark.
 
@@ -71,9 +72,10 @@ One family, Anek Latin, in one variable file (`app/fonts/anek-latin.woff2`): wei
 - Text is weight 450, 17 to 20 px, at most 34 em wide.
 - The headline of a project is a poster line: four or five words, set about as large as the title of the page. It says what is great about the thing, not what it is. The text under it says that, with the name of the project in it, set bold.
 - Sentence case. No labels above headings, no capitals for decoration, no arrows after links. Numbers only where the order matters, as in the steps of a case study.
-- Plain English and short sentences. No em dashes. Say what a thing does before you say how it is made, and claim nothing that cannot be shown.
+- Plain English and short sentences. No em dashes. Say what a thing does before you say how it is made.
 - Big words are welcome where they are true and concrete: “Nothing gets sold twice.” Headlines and subtitles stay general, and an example belongs in the case study. Nothing that could stand on any other product’s page, and no two headlines built the same way.
-- Every number and every line of output on a case study can be checked in its repository, or for DVIndex, whose code is private, on its website, in its demo or in the public evidence for the benchmark. A result comes with what it does not do: the good loans that were flagged by mistake, what the tests leave out, the hints a benchmark was run with.
+- Every number and every line of output on a case study can be checked in its repository, or for DVIndex, whose code is private, on its website, in its demo or in the public evidence for the benchmark. What can change, such as a rank, has its month.
+- **Say the win, then stop.** This is a portfolio, not a defence. No “small”, “only” or “just a learning project”, no totals that shrink a number (“Rank 5”, not “5th of 44”), no list of what is missing, no excuses. What does not make somebody look twice is left out. What is said has to be true, because its owner will be asked about it.
 
 ## Motion
 

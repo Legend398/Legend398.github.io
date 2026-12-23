@@ -9,7 +9,7 @@ const words = {
   home: [
     profile.name, profile.intro,
     ...projects.flatMap((project) => [
-      project.title, project.line, project.claim, project.pitch, `${project.kind}, ${project.date.replace(/^Since/, "since")}`, project.ranking?.text ?? "", project.shot?.caption ?? "", project.ending?.caption ?? "", ...(project.ending?.session ?? []).map(([, text]) => text),
+      project.title, project.line, project.claim, project.pitch, `${project.kind}, ${project.date.replace(/^Since/, "since")}`, ...(project.ranking ? [project.ranking.place, project.ranking.where, project.ranking.when] : []), project.shot?.caption ?? "", project.ending?.caption ?? "", ...(project.ending?.session ?? []).map(([, text]) => text),
       ...(project.captions ?? []).map((caption) => caption.text),
     ]),
     about.heading, about.body, ...[...about.captions.storm, ...about.captions.window].map((caption) => caption.text), about.degree, about.tools, about.also,
@@ -61,7 +61,7 @@ for (const path of pages) {
 test("the home page says who this is, what they do and how to reach them", async ({ page }) => {
   await openStills(page, "/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Himanshu Kumar");
-  await expect(page.getByText("Software engineer and founder of DVIndex, an AI data engineer. Open to roles.")).toBeVisible();
+  await expect(page.getByText("Founder of DVIndex, the AI data engineer that hit rank 5 on a UC Berkeley benchmark.")).toBeVisible();
   await expect(page.getByRole("heading", { name: contact.heading })).toBeVisible();
   await expect(page.getByRole("link", { name: "himanshukumar8213321@gmail.com" })).toHaveAttribute("href", "mailto:himanshukumar8213321@gmail.com");
   await expect(page.getByRole("link", { name: /^LinkedIn/ })).toHaveAttribute("href", "https://www.linkedin.com/in/himanshu-kumar70");
@@ -229,12 +229,11 @@ test("each case study leads on to the next, until they have all been read", asyn
 
 test("claims keep the words that make them true", async ({ page }) => {
   for (const [path, claim] of [
-    ["/", "For learning, not for lending."],
-    ["/work/credit-risk-explorer/", "A learning project, not a lending tool."],
-    ["/", "My extension to an open-source coding-agent project."],
-    ["/work/loop-engineering/", "My extension to an open-source coding-agent project."],
-    ["/work/dvindex/", "The data is made up."],
-    ["/work/dvindex/", "It used the hints that come with the test and prompts that I tuned"],
+    ["/", "my extension to an open-source coding-agent project"],
+    ["/work/loop-engineering/", "built on top of an open-source project"],
+    // lists move on, so the month stays with the rank
+    ["/", "UC Berkeley’s DataAgentBench, October 2026"],
+    ["/work/dvindex/", "accuracy on DataAgentBench, October 2026"],
   ]) {
     await openStills(page, path);
     await expect(page.getByText(claim).first(), path).toBeVisible();
@@ -246,7 +245,7 @@ for (const path of pages) {
     await openStills(page, path);
     // everything that was sent, descriptions and data for other machines included
     const sent = await page.content();
-    for (const gone of [/résumé/i, /full[- ]stack/i, /Pulsewatch/i, /Innotek/i, /Featured by LPU/i, /limitations/i, /trade[- ]?offs/i, /the honest edge/i, /dependable/i, /thoughtful/i]) {
+    for (const gone of [/résumé/i, /full[- ]stack/i, /Pulsewatch/i, /Innotek/i, /Featured by LPU/i, /limitations/i, /trade[- ]?offs/i, /the honest edge/i, /dependable/i, /thoughtful/i, /\bof 44\b/i, /learning project/i, /not for lending/i, /small(er)? projects?/i, /by mistake/i]) {
       expect(sent, `${gone} is on the page`).not.toMatch(gone);
     }
     // house style: no em dashes, no arrows, no dots between words
@@ -565,6 +564,8 @@ test.describe("with reduced motion", () => {
     await expect(stop, "the keyboard is still at the same button").toBeFocused();
     await page.goto("/#credit");
     await expect(page.getByRole("heading", { name: projects[3].claim })).toBeInViewport();
+    // from then on the page keeps its place when the window changes
+    await expect(page.locator("html")).toHaveAttribute("data-told");
     for (const size of [sizes[0], sizes[1], sizes[3]]) {
       await page.setViewportSize(size);
       await expect(stop).toBeInViewport({ ratio: 1 });

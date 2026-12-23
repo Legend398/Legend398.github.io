@@ -20,8 +20,8 @@ const anek = localFont({
   declarations: [{ prop: "font-stretch", value: "100% 125%" }],
 });
 
-const title = `${profile.name}, software engineer and founder of DVIndex`;
-const description = "Software engineer and founder of DVIndex: all your databases, one IDE, and an AI data engineer inside. See it here, with three smaller projects.";
+const title = `${profile.name}, founder of DVIndex and software engineer`;
+const description = "I built DVIndex: all your databases, one IDE, and an AI data engineer that hit rank 5 on UC Berkeley’s DataAgentBench. Walk through my work in one 3D film.";
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,

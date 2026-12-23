@@ -9,6 +9,7 @@
   --ink: #0f2140;
   --paper: #f5f8fc;
   --lamp: #ffc478;
+  --ice: #a6e3ff;
   --fg: var(--moon);
   --edge: clamp(1.25rem, 5vw, 5.5rem);
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
@@ -415,7 +416,7 @@ html:not([data-film="on"]) .places {
   content: "";
   display: block;
   height: 100%;
-  background: #a6e3ff;
+  background: var(--ice);
   box-shadow: 0 0 0.375rem rgb(110 205 255 / 0.5);
   transform: scaleX(var(--way, 0));
   transform-origin: left;
@@ -694,8 +695,38 @@ html:not([data-film="on"]) {
   text-decoration-line: underline;
 }
 
-.links .quiet {
-  font-weight: 450;
+/* how high it got: the place as large as a number on a poster, and beside it where and when */
+.rank a {
+  display: inline-grid;
+  grid-template-columns: max-content auto;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ice);
+  text-decoration-line: none;
+}
+
+.rank b {
+  font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.5rem);
+  font-stretch: 125%;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.014em;
+  white-space: nowrap;
+}
+
+.rank a > span:not(.srOnly) {
+  font-size: clamp(0.9375rem, 0.9rem + 0.2vw, 1.0625rem);
+  font-weight: 550;
+  line-height: 1.35;
+}
+
+.rank u {
+  text-underline-offset: 0.2em;
+}
+
+.rank .whole {
+  display: block;
 }
 
 /* the one thing to do here. It lights up like everything else that counts */
@@ -1377,8 +1408,7 @@ html[data-film="on"] {
   }
 
   .sceneCredit .proof {
-    --tall: 100svh;
-    width: min(26vw, 22rem);
+    width: min(30vw, 25rem);
   }
 
   .sceneStorm .words {
@@ -1593,7 +1623,7 @@ html[data-film="on"] {
     }
 
     .sceneCredit .productShot {
-      width: min(60%, 15rem);
+      width: min(84%, 21rem);
     }
 
     .captions {
@@ -2132,6 +2162,18 @@ html[data-film="on"] {
       font-size: 1.375rem;
     }
 
+    .rank a {
+      gap: 0.625rem;
+    }
+
+    .rank b {
+      font-size: 1.25rem;
+    }
+
+    .rank a > span:not(.srOnly) {
+      font-size: 0.8125rem;
+    }
+
     .project .words p {
       margin-top: 0.4375rem;
       font-size: 0.9375rem;
@@ -2277,8 +2319,12 @@ html[data-film="on"] {
       --w: min(52vw, 31rem);
     }
 
-    .words .links .quiet {
-      font-size: 0.9375rem;
+    .rank b {
+      font-size: 1.375rem;
+    }
+
+    .rank a > span:not(.srOnly) {
+      font-size: 0.875rem;
     }
 
     .captions {
@@ -2427,7 +2473,7 @@ html[data-film="on"] {
   }
 
   @media (max-height: 380px) and (min-aspect-ratio: 5/4) {
-    .project .words .quiet {
+    .project .words .rank {
       display: none;
     }
   }

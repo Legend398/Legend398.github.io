@@ -21,7 +21,7 @@ const jsonLd = {
 
 type Row = { href: string; title: string; kind: string; line: string };
 const row = ({ stage, title, kind, line }: Project): Row => ({ href: `#${stage}`, title, kind, line });
-/** Their own product first and largest, then the job, then the smaller projects. */
+/** Their own product first and largest, then the job, then the other projects. */
 const [big, ...small] = projects;
 const main: readonly Row[] = [row(big), { href: "#enlab", title: enlab.title, kind: enlab.kind, line: enlab.line }];
 
@@ -42,7 +42,7 @@ function Rows({ list, className }: { list: readonly Row[]; className?: string })
 
 /** The case study first, then the real thing and whatever else can be looked at. */
 function Links({ project, short = false }: { project: Project; short?: boolean }) {
-  const { live, ranking, repository, screens, site, slug, title } = project;
+  const { live, repository, screens, site, slug, title } = project;
   return (
     <>
       <Link className="go" href={`/work/${slug}`} aria-label={`Read the ${title} case study`}>
@@ -52,11 +52,6 @@ function Links({ project, short = false }: { project: Project; short?: boolean }
       {short && screens[0]?.recording ? <Link href={`/work/${slug}#demo`}>Watch the demo</Link> : null}
       {live ? <Out href={live}>Try it live</Out> : null}
       {repository && !(live && short) ? <Out href={repository}>Code on GitHub</Out> : null}
-      {ranking && !short ? (
-        <Out className="quiet" href={ranking.url}>
-          {ranking.text}
-        </Out>
-      ) : null}
     </>
   );
 }
@@ -70,6 +65,22 @@ function Named({ text, name }: { text: string; name: string }) {
       <strong>{name}</strong>
       {text.slice(at + name.length)}
     </>
+  );
+}
+
+/** Right under the headline, like the prizes on a film poster. */
+function Rank({ of: { place, url, when, where } }: { of: NonNullable<Project["ranking"]> }) {
+  return (
+    <p className="rank">
+      <Out href={url}>
+        <b>{place}</b>{" "}
+        <span>
+          <u>{where}</u>
+          <span className="srOnly">, </span>
+          <span className="whole">{when}</span>
+        </span>
+      </Out>
+    </p>
   );
 }
 
@@ -133,7 +144,7 @@ export default function HomePage() {
           <div className="words workList" data-words="list" data-from="0.5">
             <h2>Work</h2>
             <Rows list={main} />
-            <h3>Smaller projects</h3>
+            <h3>Also built</h3>
             <Rows list={small.map(row)} className="small" />
           </div>
         </Pinned>
@@ -154,6 +165,7 @@ export default function HomePage() {
           <Pinned>
             <div className="words" data-words="words" data-to={PACE[project.stage]!.away}>
               <h2>{project.claim}</h2>
+              {project.ranking ? <Rank of={project.ranking} /> : null}
               <p>
                 <Named text={project.pitch} name={project.title} />
               </p>

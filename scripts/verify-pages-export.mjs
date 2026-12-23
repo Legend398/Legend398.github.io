@@ -106,7 +106,7 @@ for (const file of pages) {
 
 const home = read("/index.html"), homeWords = words(home), homeLinks = tags(home, "a");
 check(homeLinks.some((a) => a.href === "https://dvindex.co.in" && a.target === "_blank"), "the home page does not link to DVIndex");
-check(homeWords.includes("Ranked 5th of 44 on DataAgentBench, 2 October 2026"), "the home page does not give the DVIndex ranking with its date");
+check(/Rank 5 +UC Berkeley’s DataAgentBench ?, +October 2026/.test(homeWords), "the home page does not give the DVIndex ranking with its month");
 check(homeLinks.some((a) => /^https:\/\/github\.com\/ucbepic\/DataAgentBench\/blob\/[\da-f]{40}\//.test(a.href)), "the ranking does not link to the leaderboard as it was that day");
 for (const slug of cases) {
   check(homeLinks.some((a) => served(new URL(a.href ?? "", `${site}/`).pathname) === `/work/${slug}/index.html`), `the home page does not link to the ${slug} case study`);

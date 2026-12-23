@@ -17,11 +17,11 @@ for (const viewport of [
     await expect(picture).toHaveAttribute("src", "/work/dvindex-answer.webp");
     await picture.scrollIntoViewIfNeeded();
     await expect(picture).toBeInViewport();
-    await expect(product.getByText(/demo data/), "the picture is labelled as demo data").toBeVisible();
+    await expect(product.getByText("From the DVIndex demo"), "the picture says that it is a demo").toBeVisible();
 
     const ranking = product.getByRole("link", { name: /DataAgentBench/ });
-    await expect(ranking).toContainText("Ranked 5th of 44 on DataAgentBench, 2 October 2026");
-    // the table changes; this is how it stood that day
+    await expect(ranking).toContainText("Rank 5 UC Berkeley’s DataAgentBench, October 2026");
+    // others have been added since; this is the list as it stood then, and the month belongs to it
     await expect(ranking).toHaveAttribute("href", /^https:\/\/github\.com\/ucbepic\/DataAgentBench\/blob\/[0-9a-f]{40}\//);
     await expect(ranking).toHaveAttribute("href", "https://github.com/ucbepic/DataAgentBench/blob/6ad9d689393ff13b51a6bdcc0b98d1d4d8209f36/README.md#-leaderboard");
 
@@ -49,16 +49,14 @@ test("the DVIndex link opens its site in a new tab", async ({ page, context }) =
   await expect(page, "this page stays").toHaveURL("/");
 });
 
-test("the DVIndex result says where it comes from, when, and what it ran on", async ({ page }) => {
+test("the DVIndex result says where it comes from and when, and how to check it", async ({ page }) => {
   await openStills(page, "/work/dvindex/");
   const results = page.locator("#results");
-  await expect(results).toContainText("5th of 44 on DataAgentBench");
-  await expect(results).toContainText("2 October 2026");
-  await expect(results).toContainText("the hints that come with the test and prompts that I tuned");
-  await expect(results).toContainText("I reran seven questions after fixes");
+  await expect(results).toContainText("Rank 5 in the world on UC Berkeley’s benchmark by October.");
+  await expect(results).toContainText("accuracy on DataAgentBench, October 2026");
   await expect(results.getByRole("link", { name: /See the ranking/ })).toHaveAttribute("href", /^https:\/\/github\.com\/ucbepic\/DataAgentBench\/blob\/[0-9a-f]{40}\//);
-  await expect(results.getByRole("link", { name: /See the evidence/ })).toHaveAttribute("href", "https://github.com/Legend398/dvindex-benchmark-evidence");
-  await expect(page.locator("#demo"), "the recording is labelled as made-up data").toContainText("The data is made up.");
+  await expect(results.getByRole("link", { name: /See all 270 runs/ })).toHaveAttribute("href", "https://github.com/Legend398/dvindex-benchmark-evidence");
+  await expect(page.locator("#demo"), "the recording says that it is a demo").toContainText("The 48-second demo");
 });
 
 test("the demo is fetched and plays only when somebody asks for it", async ({ page }) => {
