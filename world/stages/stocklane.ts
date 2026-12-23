@@ -723,9 +723,12 @@ export function createStocklaneStage(): Stage {
   const END: Pose = { pos: [0, 2.2, 15], look: [0, 3.5, 0], fov: 48, shift: [0.26, 0] }, TALL_END: Pose = { pos: [0, 2.2, 15], look: [0, 4.0, 0], fov: 65, shift: [0, 0.28] };
   /** The shapes of the screens these were set up on. */
   const MADE = (portrait: boolean) => (portrait ? 0.54 : 1.6);
-  const pose = (t: number, { portrait, aspect }: Frame): Pose => {
+  const pose = (t: number, { portrait, aspect, view }: Frame): Pose => {
     const stops = portrait ? TALL_HOME : HOME;
-    return widen(t <= 0.845 ? path(stops, t) : swing(stops[stops.length - 1][1], portrait ? TALL_END : END, smooth(0.845, 0.985, t), smooth(0.845, 0.95, t)), aspect, MADE(portrait));
+    const made = widen(t <= 0.845 ? path(stops, t) : swing(stops[stops.length - 1][1], portrait ? TALL_END : END, smooth(0.845, 0.985, t), smooth(0.845, 0.95, t)), aspect, MADE(portrait));
+    // on a tablet held upright the words stand beside the sign and not above it
+    const aside = portrait ? 0.39 * smooth(840, 1000, view) * (1 - smooth(0.09, 0.15, t)) : 0;
+    return aside ? { ...made, shift: [(made.shift?.[0] ?? 0) - aside, made.shift?.[1] ?? 0] } : made;
   };
 
   /** One shot for every chapter, [desktop, phone]. The words are on the right, or below. */

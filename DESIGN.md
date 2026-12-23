@@ -11,7 +11,7 @@ Every project is a place, and what happens there is what the project does. A pla
 | Place | What happens there | What it says |
 |---|---|---|
 | `name` | The name is raised out of the snow. The camera comes down to the walker. | This is Himanshu. |
-| `dvindex` | A black sea with five dark lighthouses. Somebody in a boat holds up a lantern and asks. Two of the five answer, and only where their beams meet can the word be read. The light of both winds round the boat, dives, and leaps out of the sea as a whale. Then cold lines run out over the water to the three that stayed dark: this is what a change would touch. They wait. The lantern goes up a second time, and the whole coast is lit. | One source is not enough for the answer, and nothing is changed without a yes. |
+| `dvindex` | A black sea with five dark lighthouses, and each of them is a database with its name over the water. Somebody in a boat holds up a lantern and asks. Two of the five answer, and only where their beams meet can the word be read. The light of both winds round the boat, dives, and leaps out of the sea as a whale. Then cold lines run on over the water to the three that stayed dark, and wait. The lantern goes up a second time, and the whole coast is lit. | All your databases answer in one place, and nothing happens without a yes. |
 | `loop` | A steam train goes round a loop of track, and the signal turns green. Then snow comes down on a carriage: a file has changed, the signal is red, and the train has to go round again before the gate opens. | A test pass stops counting when the code changes. |
 | `stocklane` | A storehouse with one free box of a kind and two orders that want it. The first order is lit all at once and rolls out. The second gets nothing at all. | An order reserves everything or nothing. |
 | `credit` | A rope bridge with eight lamps. Each one lights as the walker comes to it, the needle climbs an arc of stars, a plank breaks, and a flag goes up. | Eight details, one score, and a reason to look again. |
@@ -34,7 +34,7 @@ Everybody should know at any moment where they are and how much there is to come
 - **Every project has the same three beats.** First what it is, with one thing to press. Then its place acts that out, with subtitles, and there is nothing else to read. Then the real thing comes up beside it: a picture of the product, or for a tool that lives in the terminal, a run of it, word for word. In a case study it can be a recording as well. That is a picture with a button until somebody presses it, and it stops when the walk goes on.
 - **Every case study has the same parts** in the same order: title, problem, solution, the first real screen or a real run, the steps, what I built, its other screens, results, and the way on to the next one. Each part has the screen to itself.
 - **Show it before you explain it.** Whoever leaves after the solution has seen the thing work.
-- **The trail at the bottom** names the place, shows how far along it is, and leads to any other. The menu at the top has the same four entries on every page.
+- **A thin line at the top edge** fills with ice blue on the way through a page. It is two pixels high, and it says how much there is to come to whoever looks for it, and nothing to anybody else. It has no name and no stops, and nobody can press it. No hint tells people to scroll either. The menu under it has the same four entries on every page.
 - **One screen, one main thing to do.** It is the white button. Everything else is a plain link.
 - **Words are there before the picture asks for attention, and gone before it changes.** When a line about the portrait is up, the photograph is up too, whole and clear.
 
@@ -45,7 +45,7 @@ There are two lights. The moon is cold and belongs to everybody: the visitor can
 - The lantern, a lighthouse that has an answer, a box that has been reserved, a lamp that has been passed, the words in the room that are being talked about: they are lit while they count and dark when they do not.
 - A train has signals of its own: green while the pass counts, red when it does not. Red is also what the last lamps of the bridge turn to. That is all the red and green there is.
 - Nothing else is warm. No second accent colour, no warm decoration.
-- On the page, `--lamp` marks where you are on the trail, what has the focus, what is under the pointer and what is selected. Nothing else.
+- On the page, `--lamp` marks what has the focus, what is under the pointer and what is selected. Nothing else.
 - In the morning nobody needs the lantern. Words turn from light to dark.
 
 ## Colour
@@ -69,8 +69,10 @@ One family, Anek Latin, in one variable file (`app/fonts/anek-latin.woff2`): wei
 
 - `h1` and `h2` are wide: 125 percent, weight 600. Everything else has the normal width.
 - Text is weight 450, 17 to 20 px, at most 34 em wide.
+- The headline of a project is a poster line: four or five words, set about as large as the title of the page. It says what is great about the thing, not what it is. The text under it says that, with the name of the project in it, set bold.
 - Sentence case. No labels above headings, no capitals for decoration, no arrows after links. Numbers only where the order matters, as in the steps of a case study.
 - Plain English and short sentences. No em dashes. Say what a thing does before you say how it is made, and claim nothing that cannot be shown.
+- Big words are welcome where they are true and concrete: “Nothing gets sold twice.” Headlines and subtitles stay general, and an example belongs in the case study. Nothing that could stand on any other product’s page, and no two headlines built the same way.
 - Every number and every line of output on a case study can be checked in its repository, or for DVIndex, whose code is private, on its website, in its demo or in the public evidence for the benchmark. A result comes with what it does not do: the good loans that were flagged by mistake, what the tests leave out, the hints a benchmark was run with.
 
 ## Motion

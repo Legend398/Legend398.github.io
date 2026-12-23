@@ -18,8 +18,8 @@ export type Play = { keys: Keys; up?: number };
 const written = (keys: Keys) => keys.map(([t, second]) => `${Number(t.toFixed(4))}@${Number(second.toFixed(2))}`).join(" ");
 
 /** A stop of the page with nothing on it. The words of its scene say themselves when they are up. */
-export function Act({ keys, up, id, chapter }: Play & { id?: string; chapter?: string }) {
-  return <span className="act" id={id} data-chapter={chapter} data-play={written(keys)} data-up={up?.toFixed(2)} />;
+export function Act({ keys, up, id }: Play & { id?: string }) {
+  return <span className="act" id={id} data-play={written(keys)} data-up={up?.toFixed(2)} />;
 }
 
 type BeatProps = {
@@ -31,18 +31,16 @@ type BeatProps = {
   passing?: boolean;
   as?: "section" | "header" | "li" | "div";
   id?: string;
-  chapter?: string;
   className?: string;
   children?: ReactNode;
 };
 
 /** A stop with words of its own, on a screen of their own. */
-export function Beat({ keys, view, passing, as: Tag = "section", id, chapter, className, children }: BeatProps) {
+export function Beat({ keys, view, passing, as: Tag = "section", id, className, children }: BeatProps) {
   return (
     <Tag
       className={className ? `beat ${className}` : "beat"}
       id={id}
-      data-chapter={chapter}
       data-play={written(keys)}
       data-view={view ?? ""}
       data-passing={passing || undefined}

@@ -165,8 +165,7 @@ export async function tabThrough(page: Page, patience: number) {
     const x = box.left + box.width / 2, y = box.top + box.height / 2, top = document.elementFromPoint(x, y);
     let on = 1;
     for (let at: Element | null = element; at; at = at.parentElement) on *= Number(getComputedStyle(at).opacity);
-    // on the trail the ring is round the stop itself, which is smaller than what can be pressed
-    const ring = [style, getComputedStyle(element, "::before")].some((part) => part.outlineStyle !== "none" && parseFloat(part.outlineWidth) >= 2);
+    const ring = style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2;
     const why = !ring ? "has no ring"
       : box.top < -1 || box.left < -1 || box.bottom > innerHeight + 1 || box.right > innerWidth + 1 ? "is off the screen"
         : on < 0.9 ? "has faded"
@@ -190,13 +189,13 @@ export async function tabThrough(page: Page, patience: number) {
 /** Where the page stops: one place for every act of the film. */
 export const stopsOf = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-play]")].filter((act) => act.dataset.passing === undefined).map((act) => Math.round(act.getBoundingClientRect().top + scrollY)));
 
-/** Words fade with their scene. These are fully there. */
+/** Words fade with their scene. These are fully there. Some are up for three seconds only, so it has to look often. */
 export async function expectShown(words: Locator, timeout?: number) {
   await expect.poll(() => words.evaluate((element) => {
     let on = 1;
     for (let at: Element | null = element; at; at = at.parentElement) on *= Number(getComputedStyle(at).opacity);
     return on;
-  }), { message: "the words are fully there", timeout }).toBeGreaterThan(0.95);
+  }), { message: "the words are fully there", timeout, intervals: [100, 250] }).toBeGreaterThan(0.95);
   await expect(words).toBeInViewport();
 }
 
@@ -206,9 +205,9 @@ export type Line = {
   piece: number;
   block: number;
   nth: number;
-  /** Part of the menu, the route or the controls, which stay where they are while the page scrolls. */
+  /** Part of the menu or the controls, which stay where they are while the page scrolls. */
   floats: boolean;
-  /** In a panel that is taller than the screen. It fades out before it reaches the menu and the route. */
+  /** In a panel that is taller than the screen. It fades out before it reaches the menu and the lower edge. */
   fades: boolean;
   x: number;
   y: number;
@@ -247,7 +246,7 @@ export function linesOf(page: Page): Promise<Line[]> {
         count.set(parent, nth + 1);
         lines.push({
           text, nth, piece: pieces.get(parent)!, block: pieces.get(parent.closest("p, li, h1, h2, h3, dt, dd, summary, figcaption, div") ?? parent)!,
-          floats: parent.closest(".siteHeader, .route, .controls, .begin") !== null, fades: parent.closest("[data-over]") !== null,
+          floats: parent.closest(".siteHeader, .controls") !== null, fades: parent.closest("[data-over]") !== null,
           x: box.left + scrollX, y: box.top + scrollY, w: box.width, h: box.height,
           color: style.color, size: parseFloat(style.fontSize), weight: Number(style.fontWeight),
         });
@@ -305,7 +304,7 @@ export async function readThrough(page: Page, look?: () => Promise<void>) {
           await frames();
         }
         const on = there();
-        // the menu, the route and the controls lie on top of everything
+        // the menu and the controls lie on top of everything
         const menu = [...document.querySelectorAll(".siteHeader a")].map(box), feet = [...document.querySelectorAll("[data-solid]")].filter((part) => part.checkVisibility({ opacityProperty: true })).map(box);
         return { y: y + step(y), up: now, who: on.map((part) => words.indexOf(part)).join(), last: y >= tall, solid: [...menu, ...feet], free: [Math.max(0, ...menu.map((b) => b.bottom)), Math.min(innerHeight, ...feet.map((b) => b.top))] };
       }

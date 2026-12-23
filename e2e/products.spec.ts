@@ -9,8 +9,9 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await openStills(page, "/");
     await scrollThrough(page);
-    const product = page.locator("#dvindex");
-    await expect(product.getByRole("heading", { level: 2 })).toContainText("DVIndex");
+    const product = page.getByRole("region", { name: "DVIndex", exact: true });
+    await expect(product.getByRole("heading", { level: 2 })).toHaveText("All your databases. One IDE.");
+    await expect(product.locator(".words strong")).toHaveText("DVIndex");
 
     const picture = product.getByRole("img", { name: /high-value customers are at churn risk/ });
     await expect(picture).toHaveAttribute("src", "/work/dvindex-answer.webp");

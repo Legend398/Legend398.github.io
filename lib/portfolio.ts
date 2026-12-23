@@ -33,13 +33,13 @@ export type Project = {
   /** The place in the film where this project happens. */
   stage: StageId;
   title: string;
-  /** What it does, as one sentence. This is the heading on the home page. */
+  /** Its poster line, short enough to be set large. This is the heading on the home page. */
   claim: string;
   /** What it is, for the list of work. */
   line: string;
   summary: string;
-  /** The same for somebody who reads nothing but the home page: what it is for, what it does and how well. */
-  pitch?: string;
+  /** For somebody who reads nothing but the home page: what it is and what it does. The claim doesn’t say whose it is, so the name belongs in here. */
+  pitch: string;
   /** What of it is my own work. */
   part: string;
   /** What kind of thing it is, in two or three words. */
@@ -84,12 +84,12 @@ export const dvindex = {
   slug: "dvindex",
   stage: "dvindex",
   title: "DVIndex",
-  claim: "DVIndex answers questions no single source can.",
-  line: "An AI data engineer that works across your databases and shows its work",
+  claim: "All your databases. One IDE.",
+  line: "An AI data engineer that runs one query across several databases",
   summary:
-    "My own product, an AI data engineer for data teams. Connect your databases and ask in plain words. It finds the right data, runs the analysis and shows how it got the answer.",
+    "One place for all your databases, with an AI data engineer inside. It finds the right tables, writes the SQL and Python, runs one query across several databases and shows where every answer came from.",
   pitch:
-    "My own product: an AI data engineer for data teams. Ask it in plain words. It finds the right tables across your databases, writes and runs the SQL and Python, and shows its work. Before it changes anything, it lists what could be touched and waits for your yes.",
+    "DVIndex puts an AI data engineer to work on Snowflake, PostgreSQL, MongoDB, DuckDB and SQLite as if they were one database. Ask in plain words, in one workspace. It writes the queries, shows you every one, and changes nothing until you say yes.",
   part: "Founder. I design and build it, from the interface and the agent to how results are checked",
   kind: "Founder",
   date: "Since August 2026, now in beta",
@@ -102,31 +102,31 @@ export const dvindex = {
   },
   evidence: "https://github.com/Legend398/dvindex-benchmark-evidence",
   captions: [
-    { from: 0.147, to: 0.24, text: "You ask: which high-value customers might leave this month?" },
-    { from: 0.253, to: 0.347, text: "Two databases can help. One knows what they pay, the other if they still log in." },
-    { from: 0.36, to: 0.44, text: "Each one holds only part of the answer." },
-    { from: 0.46, to: 0.505, text: "So DVIndex writes one query across both and joins the results." },
-    { from: 0.52, to: 0.61, text: "Together they answer it. In the demo, 38 customers are at high risk." },
-    { from: 0.645, to: 0.745, text: "Before anything changes, it lists the tables and dashboards the change could touch." },
-    { from: 0.765, to: 0.88, text: "Nothing is changed until you say yes." },
+    { from: 0.147, to: 0.24, text: "One question goes out into the dark." },
+    { from: 0.253, to: 0.347, text: "MongoDB answers. So does Snowflake." },
+    { from: 0.36, to: 0.44, text: "But each one only knows half the story." },
+    { from: 0.46, to: 0.505, text: "One query across both, and it all snaps together." },
+    { from: 0.52, to: 0.61, text: "Something this big was in your data the whole time." },
+    { from: 0.645, to: 0.745, text: "Two databases were just the start." },
+    { from: 0.765, to: 0.88, text: "Now all five answer to you." },
   ],
   shot: {
     src: "/work/dvindex-answer.webp",
     width: 726,
     height: 352,
     alt: "DVIndex answering “Which high-value customers are at churn risk this month?” It plans to combine billing history from Snowflake with product usage from MongoDB and says no single source can answer it.",
-    caption: "DVIndex with demo data. “This needs both sources”, it says. “No single source can answer it.”",
+    caption: "DVIndex at work, on demo data. One question, two databases, one plan.",
     small: { src: "/work/dvindex-answer-small.webp", width: 604, height: 284 },
   },
   problem: {
-    statement: "One question, and the answer is spread over several databases.",
+    statement: "You already have the answer, split across databases that never talk.",
     detail:
-      "Which high-value customers might leave this month? Billing knows what they pay. Product usage knows if they still log in. Neither can answer alone, and table names don’t explain how a company works.",
+      "Take one question: which customers might leave this month? Billing sits in Snowflake and knows what they pay. Product usage sits in MongoDB and knows if they still log in. Neither can answer alone, and table names don’t explain how a company works.",
   },
   solution: {
-    statement: "Say what you need. DVIndex finds the data, runs the analysis and shows its work.",
+    statement: "Say what you need, and DVIndex gets your databases talking.",
     detail:
-      "That can be a question to answer, a change to check or an idea to test. It reads how your databases are built, picks the tables that matter, then writes and runs the SQL and Python.",
+      "A question to answer, a change to check or an idea to test: DVIndex reads how your databases are built, picks the tables that matter, then writes and runs the SQL and Python.",
   },
   steps: [
     { title: "Ask in plain language", detail: "“Which high-value customers are at churn risk this month?” No table names and no SQL." },
@@ -142,8 +142,6 @@ export const dvindex = {
     },
     { title: "Say yes", detail: "Nothing is changed until somebody approves it. A snapshot is kept, so it can be undone." },
   ],
-  /** What the change in the demo touches. In the picture these are the three towers that were dark. */
-  inputs: ["Risk score", "Customer health", "Dashboard"],
   built: [
     { title: "The workspace", body: "Chat, lineage, pipelines and connections in one place. The plan, the query and the result stay visible." },
     { title: "The agent", body: "It plans the steps, then calls SQL and Python tools across the connected databases. Every tool has limited permissions, and its results are typed, so a later step can use them again." },
@@ -161,7 +159,7 @@ export const dvindex = {
     },
   ],
   results: {
-    statement: "5th of 44 on DataAgentBench, a public test for AI data agents, in October 2026.",
+    statement: "5th of 44 on DataAgentBench, a public test for AI data agents.",
     figures: [
       { value: "87.68%", label: "accuracy, averaged over 12 datasets" },
       { value: "238 of 270", label: "answers right: 54 questions, five tries each" },
@@ -206,19 +204,21 @@ export const projects: readonly Project[] = [
     slug: "loop-engineering",
     stage: "loop",
     title: "Loop Engineering",
-    claim: "Loop Engineering cancels a test pass when the code changes.",
-    line: "Keeps coding agents honest about tests",
+    claim: "Make the\u00a0AI prove it.",
+    line: "A referee for AI coding agents",
     summary:
-      "My extension to an open-source coding-agent project. If a file changes after the tests pass, the pass is cancelled and the tests must run again.",
+      "A command-line tool that makes a coding agent plan its work, pass real tests and face a second check before it can finish. My extension to an open-source coding-agent project.",
+    pitch:
+      "Coding agents love to say they’re done. Loop Engineering is a command-line tool that won’t take their word for it. It runs the tests itself, and tears up the pass if the code changes. My extension to an open-source coding-agent project.",
     part: "The task commands, the check for stale tests, and picking up work where it stopped",
     kind: "Open-source tool",
     date: "April to July 2026",
     stack: ["TypeScript", "Node.js", "MCP", "Git"],
     repository: "https://github.com/Legend398/loop-engineering",
     captions: [
-      { from: 0.13, to: 0.455, text: "A coding agent finishes its work, and the tests pass." },
-      { from: 0.47, to: 0.6, text: "Then someone changes a file. The pass is cancelled." },
-      { from: 0.615, to: 0.955, text: "The changed code goes round again. Only then can the task finish." },
+      { from: 0.13, to: 0.455, text: "The tests pass, and the agent thinks it’s home." },
+      { from: 0.47, to: 0.6, text: "One changed file later, that pass is worth nothing." },
+      { from: 0.615, to: 0.955, text: "Round it goes again, until the pass is real." },
     ],
     ending: {
       session: [
@@ -230,12 +230,12 @@ export const projects: readonly Project[] = [
       caption: "The real tool: refused after a change, finished after fresh tests.",
     },
     problem: {
-      statement: "A passing test stops counting the moment the code changes.",
+      statement: "The most dangerous test result is a pass that’s out of date.",
       detail:
         "Long coding tasks also lose their context. An agent needs enough saved state to pick the work up again, while the files, the diff and fresh checks stay the source of truth.",
     },
     solution: {
-      statement: "Tie every test result to the exact Git workspace it ran on.",
+      statement: "Every pass is locked to the exact code that earned it.",
       detail:
         "When the tests pass, the tool takes a SHA-256 fingerprint of everything Git can see: the commit, the full diff and all new files. It takes another one before the review and before the finish. If they differ, the pass is thrown away.",
     },
@@ -304,7 +304,7 @@ export const projects: readonly Project[] = [
       },
     ],
     results: {
-      statement: "An agent can no longer finish on a test result that is out of date.",
+      statement: "Change one file after the tests pass, and the agent can’t finish.",
       figures: [
         { value: "54", label: "tests cover the parts I added" },
         { value: "9", label: "of them change a file after the tests have passed. The pass is cancelled every time" },
@@ -321,19 +321,21 @@ export const projects: readonly Project[] = [
     slug: "stocklane",
     stage: "stocklane",
     title: "Stocklane",
-    claim: "Stocklane won’t promise the same stock twice.",
-    line: "Never promises the same stock twice",
+    claim: "Nothing gets sold twice.",
+    line: "An inventory app that refuses to oversell",
     summary:
-      "An inventory app that stops two orders claiming the same stock. An order reserves every item, or nothing changes.",
+      "A small inventory app that takes overselling personally. Every order is reserved whole, in one database transaction, or the stock doesn’t move at all.",
+    pitch:
+      "Stocklane is a web app for inventory and orders with one hard rule: an order gets everything on its list, or nothing at all. However many orders race for the last unit, only one gets it.",
     part: "The interface, the order rules, the database and the tests",
     kind: "Web app",
     date: "January 2026",
     stack: ["Next.js", "React", "TypeScript", "SQLite", "Zod"],
     repository: "https://github.com/Legend398/stocklane",
     captions: [
-      { from: 0.22, to: 0.34, text: "Two orders come in. Both want the last box." },
-      { from: 0.37, to: 0.53, text: "The first gets everything on its list, all at once." },
-      { from: 0.555, to: 0.84, text: "The second is one box short, so it takes nothing at all." },
+      { from: 0.22, to: 0.34, text: "Two orders walk in, both after the last box." },
+      { from: 0.37, to: 0.53, text: "One of them takes its whole list in a single move." },
+      { from: 0.555, to: 0.84, text: "The other is one box short, so its whole list stays put." },
     ],
     shot: {
       src: "/work/stocklane-refused.webp",
@@ -344,12 +346,12 @@ export const projects: readonly Project[] = [
       small: { src: "/work/stocklane-refused-small.webp", width: 390, height: 406 },
     },
     problem: {
-      statement: "Two orders can race for the last units.",
+      statement: "Sell the last one twice and somebody gets an apology.",
       detail:
         "Update inventory row by row and one line can succeed before another fails. The result is an oversold product or a half-reserved order.",
     },
     solution: {
-      statement: "Check the whole order first. Then reserve all of it, or none of it.",
+      statement: "Check the whole order first, then take all of it or none of it.",
       detail:
         "Both happen in one SQLite transaction, which locks the database for writing before it reads the stock. A second order has to wait its turn, and then sees what is really left.",
     },
@@ -379,13 +381,13 @@ export const projects: readonly Project[] = [
       },
     ],
     results: {
-      statement: "When two orders want the last unit, one gets it and the other changes nothing.",
+      statement: "Two orders went after the last unit. Exactly one got it.",
       figures: [
         { value: "20", label: "tests cover the order rules and what people can type in" },
         { value: "8", label: "of them run against a real SQLite database" },
       ],
       list: [
-        "One sends two orders after the last unit. The first gets it, and the second leaves no trace.",
+        "The race for the last unit is one of those eight. The order that loses it leaves no trace.",
         "Another goes through the real screens in a browser: reserve, fulfil, cancel, and ask for too much.",
         "It leaves out accounts, payments and shipping on purpose, so the stock logic stays easy to follow.",
       ],
@@ -421,12 +423,12 @@ export const projects: readonly Project[] = [
     slug: "credit-risk-explorer",
     stage: "credit",
     title: "Credit Risk Explorer",
-    claim: "Credit Risk Explorer says when to look again.",
-    line: "Scores a loan application out of 100",
+    claim: "Bad loans leave clues.",
+    line: "A model that scores how risky a loan looks",
     summary:
-      "Enter eight loan and applicant details. Get a relative risk score out of 100, a band, and a flag if it needs a second look. A learning project, not a lending tool.",
+      "A model trained on 800 real loans goes looking for the next bad one. Give it eight details, and it answers with a score out of 100. A learning project, not a lending tool.",
     pitch:
-      "Will this loan be paid back? Enter eight details, and a model that learned from 800 real loans gives a risk score out of 100, a band, and a flag when it needs a second look. Tested on 200 other loans, it found 43 of the 60 bad ones. For learning, not for lending.",
+      "Tell Credit Risk Explorer eight things about a loan. A model that learned from 800 real ones scores it out of 100 and says when to look twice. On 200 loans it had never seen, it caught 43 of the 60 bad ones. For learning, not for lending.",
     part: "The form, the data preparation, the training and the tests",
     kind: "Machine-learning app",
     date: "November 2025",
@@ -434,10 +436,10 @@ export const projects: readonly Project[] = [
     repository: "https://github.com/Legend398/credit-risk-explorer",
     live: "https://creditrscoring.streamlit.app/",
     captions: [
-      { from: 0.22, to: 0.385, text: "Every lantern is one detail about a loan: how much, for how long, what for." },
-      { from: 0.4, to: 0.58, text: "A model that has learned from 800 real loans weighs all eight." },
-      { from: 0.61, to: 0.73, text: "This loan comes to 72 out of 100. The higher, the riskier." },
-      { from: 0.75, to: 0.88, text: "From 50 up, the app asks for a second look." },
+      { from: 0.22, to: 0.385, text: "Eight small facts, each one a clue." },
+      { from: 0.4, to: 0.58, text: "A model that has seen 800 real loans reads all eight at once." },
+      { from: 0.61, to: 0.73, text: "72 out of 100. The higher it climbs, the riskier the loan." },
+      { from: 0.75, to: 0.88, text: "From 50 up, look again before you cross." },
     ],
     inputs: ["Amount", "Duration", "Purpose", "Instalment rate", "Checking account", "Savings", "Employment", "Credit history"],
     shot: {
@@ -448,12 +450,12 @@ export const projects: readonly Project[] = [
       caption: "A real result from the app.",
     },
     problem: {
-      statement: "Most loans are paid back. The hard part is spotting the ones that won’t be.",
+      statement: "Bad loans look a lot like good ones on the day they’re signed.",
       detail:
-        "A number alone doesn’t help much with that. You also need to know what went into it, how often it is wrong and when to look again. And a new loan has to be prepared exactly like the ones in training, or the number means nothing.",
+        "The hard part is spotting them, and a number alone is not enough. You also need to know what went into it, how often it is wrong and when to look again. And a new loan has to be prepared exactly like the ones in training, or the number means nothing.",
     },
     solution: {
-      statement: "Eight details go in. A score, a band and a flag for a second look come out.",
+      statement: "Eight details in, one score out, and a flag when you should look twice.",
       detail:
         "Between them is one saved pipeline. It encodes the categories and runs the XGBoost model, for a new loan just as it did in training. The app turns the result into a number from 0 to 100, calls it low, medium or high, and says plainly that it is for learning.",
     },
@@ -479,7 +481,7 @@ export const projects: readonly Project[] = [
       },
     ],
     results: {
-      statement: "It catches about seven in ten bad loans, and wrongly flags about one good loan in three.",
+      statement: "It catches about 7 in 10 bad loans and cries wolf on 1 in 3 good ones.",
       figures: [
         { value: "43 of 60", label: "bad loans found, in 200 kept for testing" },
         { value: "45 of 140", label: "good loans flagged by mistake" },

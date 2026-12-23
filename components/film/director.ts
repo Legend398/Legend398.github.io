@@ -21,22 +21,16 @@ const EFFORT = [
 ] as const;
 const START = 2;
 
-/** A stop on the way through a page: anything marked `data-chapter`. */
-export type Chapter = { id: string; name: string };
-
 export type DirectorParts = {
   canvas: HTMLCanvasElement;
   /** As large as the picture. */
   layer: HTMLElement;
   /** An empty element one small screen tall. */
   probe: HTMLElement;
+  /** The bar at the top edge. It fills up to its `--way`, 0 to 1. */
+  bar: HTMLElement;
   /** The control that moves the moon, kept in step with the pointer. */
   moon: () => HTMLInputElement | null;
-  /** The line that shows how far along the way we are, once there is one. */
-  route: () => HTMLElement | null;
-  /** The stops of this page, whenever the page changes, and the one that has been reached, whenever that changes. */
-  chapters: (list: readonly Chapter[]) => void;
-  here: (index: number) => void;
   /** Called once if this machine cannot play the film. `where` is the place that was on screen. */
   giveUp: (why: string, where: HTMLElement | null) => void;
 };
@@ -101,9 +95,8 @@ export class Director {
   private lastY = 0;
   private y = 0;
   private words: Words[] = [];
-  /** Chapters, and the act each of them begins with. */
-  private stops: (Chapter & { el: HTMLElement; act: number })[] = [];
-  private reached = -1;
+  /** How far the bar has filled. */
+  private filled = 0;
   /** How far down the menu reaches. */
   private menu = 0;
   private labels = new Map<string, HTMLElement>();
@@ -234,7 +227,7 @@ export class Director {
 
   private stop(why: string) {
     if (this.dead) return;
-    const where = this.timeline.at(this.timeline.now)?.shot.el ?? null;
+    const { where } = this;
     this.close();
     this.parts.giveUp(why, where);
   }
@@ -264,6 +257,16 @@ export class Director {
     this.touch();
   }
 
+  /** The part of the page that is on screen: the last one with a name of its own. */
+  get where() {
+    const { acts, now } = this.timeline;
+    for (let i = this.timeline.at(now)?.act ?? -1; i >= 0; i--) {
+      const part = acts[i].el.closest<HTMLElement>("main [id]");
+      if (part) return part;
+    }
+    return null;
+  }
+
   /** The page changed: find the sections again. */
   scan() {
     this.words = [...document.querySelectorAll<HTMLElement>("[data-words]")].map((el) => ({
@@ -281,9 +284,6 @@ export class Director {
       on: false,
     }));
     this.labels = new Map([...document.querySelectorAll<HTMLElement>("[data-label]")].map((el) => [el.dataset.label!, el]));
-    this.stops = [...document.querySelectorAll<HTMLElement>("[data-chapter]")].map((el) => ({ el, id: el.id, name: el.dataset.chapter!, act: 0 }));
-    this.reached = -1;
-    this.parts.chapters(this.stops.map(({ id, name }) => ({ id, name })));
     this.observer.disconnect();
     this.observer.observe(document.body);
     this.opened = performance.now();
@@ -325,7 +325,6 @@ export class Director {
       w.until = track ? track.bottom + window.scrollY - timeline.screen + 2 : Infinity;
     }
     this.menu = document.querySelector<HTMLElement>("[data-menu]")?.getBoundingClientRect().bottom ?? 0;
-    for (const stop of this.stops) stop.act = Math.max(0, timeline.acts.findIndex((act) => stop.el.contains(act.el)));
   }
 
   pause(on: boolean) {
@@ -551,6 +550,7 @@ export class Director {
     const cue = timeline.at(timeline.now);
     if (!cue) return;
     this.tell(cue);
+    this.fill(cue, dt);
     if (!world) return;
 
     this.need(world, cue.a);
@@ -628,7 +628,6 @@ export class Director {
     }
     this.lit = [...grounds.values()];
 
-    this.along(cue);
     this.mark(root, "told", "1");
     this.mark(root, "ground", day ? "day" : "night");
     this.mark(root, "top", cue.shot.id === "name" && act === 0 && way < GONE ? "1" : "");
@@ -645,7 +644,7 @@ export class Director {
 
   /** Put words on the side of the picture where they stand. Two things on the same side share one ground. */
   private settle(grounds: Map<Side, Ground>, { ink, kind, wide, over }: Words, moved: number, day: boolean) {
-    const { width, menu, timeline: { screen } } = this, top = Math.max(ink.y - moved, over ? menu : 0), bottom = Math.min(ink.y + ink.h - moved, over ? screen - 72 : screen);
+    const { width, menu, timeline: { screen } } = this, top = Math.max(ink.y - moved, over ? menu : 0), bottom = Math.min(ink.y + ink.h - moved, screen);
     const side: Side = kind === "caption" ? "below" : wide ? ((top + bottom) / 2 < screen * 0.5 ? "above" : "below") : ink.x + ink.w / 2 < width / 2 ? "left" : "right";
     const now: Ground = { x: ink.x, y: top, w: ink.w, h: Math.max(1, bottom - top), day };
     // most words can have a side of the picture to themselves. These share it with something that has to stay clear, and on a phone so do all of them
@@ -661,16 +660,12 @@ export class Director {
     grounds.set(side, now);
   }
 
-  /** Which chapter has been reached, and how far it is to the next one. The line goes on while the film plays. */
-  private along({ act, way }: Moment) {
-    const { stops, timeline: { acts, now, ahead } } = this, n = stops.length - 1;
-    if (n < 1) return;
-    const reached = ahead >= 0 ? ahead : act + (way > 0.5 ? 1 : 0), next = acts[act + 1], at = act + (next ? clamp01((now - acts[act].from) / (next.from - acts[act].from)) : 1);
-    let i = 0;
-    while (i < n && stops[i + 1].act <= reached) i++;
-    const to = i < n ? stops[i + 1].act : acts.length, done = (i + clamp01((at - stops[i].act) / Math.max(1, to - stops[i].act))) / n;
-    this.parts.route()?.style.setProperty("--way", Math.min(1, done).toFixed(4));
-    if (i !== this.reached) this.parts.here((this.reached = i));
+  /** How much of the page is behind whoever is looking. The bar goes on while the film plays, and a link that leads far away does not make it jump. */
+  private fill({ act }: Moment, dt: number) {
+    const { acts, now } = this.timeline, last = acts.length - 1, { from } = acts[act], to = acts[act + 1]?.from ?? Infinity;
+    const done = last < 1 ? 0 : (act + clamp01((now - from) / (to - from))) / last;
+    this.filled = this.paused || !this.world ? done : this.filled + (done - this.filled) * (1 - Math.exp(-dt * 9));
+    this.parts.bar.style.setProperty("--way", this.filled.toFixed(4));
   }
 
   private mark(el: HTMLElement, name: string, value: string) {

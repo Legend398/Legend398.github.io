@@ -13,9 +13,9 @@ import { LONG as BODY, Whale } from "../whale";
 import { INK, phrase } from "../writing";
 
 /**
- * A black sea with five dark lighthouses. Somebody in a small boat holds up a lantern and asks; two of the five answer.
+ * A black sea with five dark lighthouses, and every one of them is a database. Somebody in a small boat holds up a lantern and asks; two of the five answer.
  * Each throws half of a word on a bank of mist, and only where both beams meet can anybody read it.
- * Then the answer is to be put to use. Cold lines run over the water to everything that would change, and wait.
+ * But two were just the start. Cold lines run on over the water to the other three, and wait.
  * The lantern goes up a second time, which is a yes, and the whole coast wakes.
  */
 
@@ -23,27 +23,43 @@ import { INK, phrase } from "../writing";
 
 /** A lighthouse: x, z, size, and which way it is turned. */
 type Tower = readonly [x: number, z: number, scale: number, turn: number];
+type Over = readonly [up: number, cap: number, right: number];
 type Place = {
-  /** The two that know something, then the three that do not. */
+  /** The two that answer, then the three that follow. */
   towers: readonly [Tower, Tower, Tower, Tower, Tower];
   /** Middle of the word, its baseline, how far out it hangs, and the height of its capitals. */
   word: readonly [x: number, y: number, z: number, cap: number];
   /** Half the width of the bank of mist, and how high it reaches. */
   mist: readonly [number, number];
-  /** Where the two names begin, and the height of their capitals. */
+  /** Where the name of the first begins and that of the second ends, and the height of their capitals. */
   names: readonly [V3, V3, number];
+  /** How far above their lamps the other three have theirs, the height of those capitals, and how far to the right of the middle they stand. */
+  over: readonly [Over, Over, Over];
   /** Where the whale comes out of the water and where it goes back in, seen from above, how high its back is in between, and how far it turns on its side. */
   leap: readonly [from: readonly [number, number], to: readonly [number, number], high: number, twist: number];
 };
 const WIDE: Place = {
-  towers: [[-17, -27, 0.82, 0.5], [18, -31, 0.84, 0.25], [-36, -26, 0.9, 2.2], [34.5, -47, 0.95, 1.1], [-44, -56, 1, 0.4]],
-  word: [0, 6.6, -38, 3.25], mist: [25, 15.5], names: [[-13.4, 1.5, -26.5], [3.7, 1.5, -30.5], 0.92], leap: [[-13.5, -11.5], [12, -7.5], 7.4, 0.5],
+  towers: [[-17, -27, 0.82, 0.5], [18, -31, 0.84, 0.25], [-36, -26, 0.9, 2.2], [34.5, -47, 0.95, 1.1], [-36, -58, 1, 0.4]],
+  word: [0, 6.6, -38, 3.25], mist: [25, 15.5], names: [[-13.4, 1.5, -26.5], [15.2, 1.5, -30.5], 1.15], over: [[1.6, 1, 0], [2, 1.1, 0], [2.6, 1.25, 0]], leap: [[-13.5, -11.5], [12, -7.5], 7.4, 0.5],
 };
 /** On a phone everything stands closer together, and the word hangs above the lamps instead of between them. The three others stand between the two that answer: nobody would ever see them wake otherwise, nor on the project's own page, where words take up half of the picture. */
 const TALL: Place = {
   towers: [[-7.7, -25, 0.58, 0.5], [8, -29, 0.6, 0.25], [-4.1, -19.5, 0.34, 2.2], [4.7, -24.5, 0.36, 1.1], [-0.7, -35, 0.4, 0.4]],
-  word: [0, 12.4, -42, 3.1], mist: [16, 20], names: [[-6.3, 6.9, -25], [-1.4, 5.5, -28.5], 0.63], leap: [[-5.2, -22], [3.2, -0.8], 8.4, 0.45],
+  word: [0, 12.4, -42, 3.1], mist: [16, 20], names: [[-6.3, 6.9, -25], [6.6, 5.5, -28.5], 0.84], over: [[0.85, 0.5, 0.4], [0.9, 0.56, -0.35], [1.5, 0.7, 0.45]], leap: [[-5.2, -22], [3.2, -0.8], 8.4, 0.45],
 };
+
+/**
+ * While the whale is in the air nobody sees anything else, and the third lighthouse is out of the picture. It moves to where there is room for all five of them and their names.
+ * On a phone the first two then have theirs in one line, right above the others.
+ */
+const AWAY = 0.8, WIDE_THEN: Place = { ...WIDE, names: [[-14, 1.5, -26.5], [15.2, 1.5, -30.5], 1], towers: [WIDE.towers[0], WIDE.towers[1], [-31, -34, 0.75, 2.2], WIDE.towers[3], WIDE.towers[4]] }, TALL_THEN: Place = { ...TALL, names: [[-6.6, 6.6, -25], [6.9, 7, -28.5], 0.68] };
+/** In a window this much wider than high, that new place is in the picture even then. There it has it from the start. */
+const BROAD = 1.62, WIDER: Place = { ...WIDE, towers: WIDE_THEN.towers };
+
+const upright = (p: Place) => p.leap === TALL.leap;
+
+/** Every lighthouse is a database, and these are the ones DVIndex works with. In the order of `towers`. */
+const NAMES = ["MongoDB", "Snowflake", "PostgreSQL", "DuckDB", "SQLite"] as const;
 
 /** The rock a lighthouse stands on, and how high its lamp is above the rock: stone tower, iron tower, square tower. */
 const ROCK = 1.75, LAMP = [10.15, 10.35, 7.7] as const;
@@ -210,7 +226,7 @@ void main() {
       run += uWarm * r.w * (front * (.35 + 2.1 * crest) + lines * .55 * crest + after * after * .025) / (1. + r.z * .012);
     } else run += uWarm * r.w * front * pow(sat(noise(p * vec2(.5, 1.7) + uTime * .4) * .62 + noise(p * vec2(1.3, 4.1) - uTime * .5) * .5), 7.) * 2.2;
   }
-  // what a change would touch: a cold line to each of them and round its rock. The yes runs along it, and then it is warm
+  // on to the other three: a cold line to each of them and round its rock. The yes runs along it, and then it is warm
   if (uFrom.w > .001) for (int i = 0; i < 3; i++) {
     float got = uGot[i]; if (got <= 0.) continue;
     vec4 w = uTower[2 + i]; vec2 to = w.xy - uFrom.xy, q = p - uFrom.xy; float l = length(to), round = 4.9 * w.w, thin = max(.085, px * 1.5); to /= l;
@@ -538,13 +554,15 @@ type Now = {
   /** How far awake each lamp is, how bright its shaft is, and where the shaft points. */
   awake: [number, number, number, number, number]; shaft: [number, number, number, number, number]; aim: [V3, V3, V3, V3, V3];
   /** The two halves of the word, and how loose the pieces are. */
-  half: [number, number]; loose: number; name: [number, number]; nameOn: number;
+  half: [number, number]; loose: number;
+  /** How much of each name is written, and how bright it is. */
+  name: [number, number, number, number, number]; nameOn: [number, number, number, number, number];
   /** The first shaft is passing right over whoever asked. */
   near: number;
   /** How far the line to each of the other three has got, and how bright the lines are. How far the yes has come. */
   got: [number, number, number]; line: number; yes: number;
 };
-const now: Now = { boat: 0, ring: 0, ringOn: 0, run: 0, runOn: 0, calm: 0, awake: [0, 0, 0, 0, 0], shaft: [0, 0, 0, 0, 0], aim: [[0, 0, -1], [0, 0, -1], [0, 0, -1], [0, 0, -1], [0, 0, -1]], half: [0, 0], loose: 1, name: [0, 0], nameOn: 1, near: 0, got: [0, 0, 0], line: 0, yes: 0 };
+const now: Now = { boat: 0, ring: 0, ringOn: 0, run: 0, runOn: 0, calm: 0, awake: [0, 0, 0, 0, 0], shaft: [0, 0, 0, 0, 0], aim: [[0, 0, -1], [0, 0, -1], [0, 0, -1], [0, 0, -1], [0, 0, -1]], half: [0, 0], loose: 1, name: [0, 0, 0, 0, 0], nameOn: [0, 0, 0, 0, 0], near: 0, got: [0, 0, 0], line: 0, yes: 0 };
 
 const heading = (from: V3, to: V3) => Math.atan2(to[0] - from[0], from[2] - to[2]);
 const toward = (az: number, el: number): V3 => [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)];
@@ -562,9 +580,15 @@ function tell(t: number, frame: Frame, p: Place, eye: V3, opening = 0): Now {
   s.calm = smooth(0.6, 0.76, t);
   s.awake[0] = waken((t - 0.385) / 0.05);
   s.awake[1] = waken((t - 0.415) / 0.05);
-  s.name[0] = smooth(0.425, 0.468, t);
-  s.name[1] = smooth(0.452, 0.495, t);
-  s.nameOn = lerp(1, 0.42, smooth(0.54, 0.6, t)) * (1 - smooth(0.735, 0.79, t));
+  // the first two say who they are and step back for the answer, the others follow when a line has reached them. In the end all of them shine
+  const back = lerp(1, 0.42, smooth(0.54, 0.6, t)) * (1 - smooth(0.735, 0.79, t));
+  for (const i of [0, 1, 2, 3, 4] as const) {
+    const from = i < 2 ? 0.425 + i * 0.027 : TOUCH + (i - 2) * 0.012 + 0.098;
+    s.name[i] = smooth(from, from + 0.043, t);
+    // on a phone they would stand in front of each other until the camera has come down again
+    const again = upright(p) && i < 2 ? 1.37 : YES + 0.08;
+    s.nameOn[i] = Math.max(i < 2 ? back : 0.8, smooth(again, again + 0.07, t));
+  }
   // the first one looks across the sea, past whoever asked, and then at the mist
   const endA = heading(a, word), turnA = lerp(196 * A, endA, swung((t - 0.522) / 0.098));
   const low = Math.exp(-(((turnA - 146 * A) / 0.5) ** 2));
@@ -589,7 +613,7 @@ function tell(t: number, frame: Frame, p: Place, eye: V3, opening = 0): Now {
     s.awake[2 + i] = waken((t - hit) / 0.045);
     s.shaft[2 + i] = smooth(hit + 0.02, hit + 0.06, t) * 0.8;
     // each looks its own way, over the sea and not at us, and never quite keeps still
-    const [az, el] = (p === TALL ? OUT_TALL : OUT_WIDE)[i];
+    const [az, el] = (upright(p) ? OUT_TALL : OUT_WIDE)[i];
     s.aim[2 + i] = toward((az + 7 * Math.sin(frame.time * 0.11 + i * 2.1) - 46 * (1 - smooth(hit + 0.02, hit + 0.13, t))) * A, el * A);
   }
   // while the lines wait for their yes, the answer steps back a little
@@ -629,7 +653,7 @@ const SHOTS: readonly (readonly [number, Shot])[] = [
   [1.1, [-1, 26, 14, 0, -12.5, 52, 0, 0.1]],
   [1.165, [0, 19, 7.4, 0, -6, 48, 0, 0.1]],
   [1.32, [1, 25, 9.5, 0, -6, 53, 0, 0.06]],
-  [1.455, [0, 20, 1.5, 5, 0, 43, 0.06, 0.3]],
+  [1.455, [0, 20, 1.5, 2.5, 0, 49, 0.06, 0.3]],
 ];
 const PHONE: readonly (readonly [number, Shot])[] = [
   [0.255, [-1, 11.5, 5.0, 0.5, -5, 54, 0, 0.12]],
@@ -649,15 +673,15 @@ function framed([az0, far, high, side, tilt, fov, x, y]: Shot, t: number): Pose 
   const az = az0 * A, pos: V3 = [-Math.sin(az) * far + Math.cos(az) * side, high, boatAt(t) + Math.cos(az) * far + Math.sin(az) * side], d = toward(az, tilt * A);
   return { pos, look: [pos[0] + d[0] * 30, pos[1] + d[1] * 30, pos[2] + d[2] * 30], fov, shift: [x, y], focus: [Math.max(3, Math.abs(far)), lerp(2.8, 60, smooth(0.09, 0.2, t)), lerp(0.55, 0, smooth(0.09, 0.2, t))] };
 }
-/** On a phone the introduction stands above the boat, and this many pixels from the top the picture is clear again. */
-const READ = 580;
+/** On a phone the introduction stands above the boat, and this many pixels from the top the picture is clear again. On a very narrow one it takes up two more lines. */
+const READ = 580, NARROW = 350, MORE = 650;
 /** The lens is as high as their head. So with the horizon down there, and from far enough away, there is room for all of them and the boat. On a tablet it is beside the words. */
-function phone(view: number): typeof PHONE {
-  const low = Math.max(-0.66, Math.min(-0.4, 1 - (2 * READ) / view)), far = 5.7 / (1 + low), aside = lerp(0.12, 0.36, smooth(840, 1000, view));
+function phone({ view, aspect }: Frame): typeof PHONE {
+  const read = view * aspect < NARROW ? MORE : READ, low = Math.max(-0.66, Math.min(-0.4, 1 - (2 * read) / view)), far = 5.7 / (1 + low), aside = lerp(0.12, 0.36, smooth(840, 1000, view));
   return [[0, [-33, far, 1.8, 0, 0, 44, aside, low]], [0.165, [-20, far, 1.9, 0, 0, 44, aside, low]], ...PHONE];
 }
-function camera(t: number, { portrait, view }: Frame): Pose {
-  const shots = portrait ? phone(view) : SHOTS;
+function camera(t: number, frame: Frame): Pose {
+  const shots = frame.portrait ? phone(frame) : SHOTS;
   let i = 1;
   while (i < shots.length - 1 && t > shots[i][0]) i++;
   const [t0, a] = shots[i - 1], [t1, b] = shots[i], k = smooth(t0, t1, t);
@@ -703,17 +727,17 @@ const WARM: V3 = [1, 0.5, 0.17];
 
 export function createDvindexStage(): Stage {
   const group = new THREE.Group(), floats = new THREE.Group();
-  let ready = false, spray = 0, towers: [Props, Props, Props], rocks: Props, ice: [Props, Props], hull: Props, beams: Beams, glows: Glows, puffs: Puffs, names: [Sign, Sign], whale: Whale, laid: Place | null = null;
+  let ready = false, spray = 0, towers: [Props, Props, Props], rocks: Props, ice: [Props, Props], hull: Props, beams: Beams, glows: Glows, puffs: Puffs, names: Sign[], whale: Whale, laid: Place | null = null;
   /** What is being read on this project's own page, or -1 in the film, and where the camera is. */
   let part = -1, eye: V3 = [0, 0, 0];
   const opening = () => (part < 0 ? 0 : 1 - smooth(0.12, 0.8, part)), during = (i: number) => (part < 0 ? 0 : 1 - smooth(0.2, 0.8, Math.abs(part - i)));
-  const place = ({ portrait }: Pick<Frame, "portrait">) => (part >= 0 || portrait ? TALL : WIDE);
+  const place = ({ portrait, aspect }: Frame, t: number) => (part >= 0 || portrait ? (t > AWAY ? TALL_THEN : TALL) : t > AWAY ? WIDE_THEN : aspect > BROAD ? WIDER : WIDE);
   const v4 = (count: number) => Array.from({ length: count }, () => new THREE.Vector4());
   const own = {
     uCalm: { value: 0 }, uWarm: { value: new THREE.Vector3(...WARM) }, uWords: { value: null as THREE.Texture | null }, uPieces: { value: null as THREE.Texture | null },
     uBox: { value: WORD.box }, uLine: { value: WORD.line }, uWord: { value: new THREE.Vector4() }, uHalf: { value: new THREE.Vector3() },
     uBoat: { value: new THREE.Vector4(0, 0, 0, -1) }, uTower: { value: v4(5) }, uFloe: { value: v4(FLOES) }, uRing: { value: v4(2) }, uMirrored: { value: 1 }, uLampAt: { value: v4(5) }, uBeam: { value: v4(5) }, uGot: { value: new THREE.Vector3() }, uFrom: { value: new THREE.Vector4(0, 0, -9, 0) }, uSpread: { value: 0.15 }, uHand: { value: new THREE.Vector3() },
-    uName: { value: v4(2) }, uNameBox: { value: [phrase("dvindex", "product usage").box, phrase("dvindex", "billing history").box] }, uNameLine: { value: [phrase("dvindex", "product usage").line, phrase("dvindex", "billing history").line] }, uNameOn: { value: new THREE.Vector3() },
+    uName: { value: v4(2) }, uNameBox: { value: [0, 1].map((i) => phrase("dvindex", NAMES[i]).box) }, uNameLine: { value: [0, 1].map((i) => phrase("dvindex", NAMES[i]).line) }, uNameOn: { value: new THREE.Vector3() },
     uBank4: { value: new THREE.Vector4() }, uSpot: { value: v4(2) },
     uCold: { value: new THREE.Vector3(0.10, 0.62, 0.85) }, uBorn: { value: 0 }, uWhale: { value: v4(SPINE) }, uShoal: { value: v4(2) }, uSplash: { value: v4(2) }, uAlive: { value: new THREE.Vector2() },
   } satisfies Uniforms;
@@ -724,14 +748,15 @@ export function createDvindexStage(): Stage {
 
   /** The boat answers the sea a moment later, and rolls longer than the wave that pushed it. Something as heavy as a whale right beside it is another matter. */
   function ride(t: number, time: number) {
-    const z = boatAt(t), calm = Math.max(smooth(0.6, 0.76, t), opening()), wave = since(1, t) - (laid === WIDE ? 1.1 : 0.35), push = wave > 0 ? smooth(0, 0.5, wave) * Math.exp(-wave * 0.55) * (laid === WIDE ? 0.6 : 1) : 0;
+    const z = boatAt(t), calm = Math.max(smooth(0.6, 0.76, t), opening()), wide = !laid || !upright(laid), wave = since(1, t) - (wide ? 1.1 : 0.35), push = wave > 0 ? smooth(0, 0.5, wave) * Math.exp(-wave * 0.55) * (wide ? 0.6 : 1) : 0;
     sea(0, z, time - 0.15, calm, swell);
     sea(0, z, time - 0.45, calm, late);
     return { z, y: swell[0] * 0.9 + push * 0.22 * Math.sin(wave * 3.1), pitch: Math.atan(-late[2]) * 0.8 + 0.012 * Math.sin(time * 0.9) + push * 0.05 * Math.sin(wave * 2.6 + 1), roll: -Math.atan(late[1]) * 0.9 + 0.034 * Math.sin(time * 0.74 + 1) * (1 - calm * 0.4) - push * 0.15 * Math.sin(wave * 3.1 + 0.4) };
   }
 
-  /** What only changes when a phone is turned round. */
+  /** What only changes from one place to another. */
   function lay(p: Place) {
+    if (laid?.leap !== p.leap) whale.lay(leap(p.leap), p.leap[3]);
     laid = p;
     const [a, b, c, d, e] = p.towers, put = ([x, z, scale, turn]: Tower) => ({ at: [x, ROCK * scale - 0.12, z] as V3, scale, turn });
     towers[0].set(0, put(a)); towers[0].set(1, put(e));
@@ -747,9 +772,17 @@ export function createDvindexStage(): Stage {
     const [x, y, z, cap] = p.word;
     own.uWord.value.set(x - (WORD.length * cap) / 2, y, z, cap);
     own.uBank4.value.set(x, p.mist[0], p.mist[1], z);
-    own.uNameOn.value.z = p.names[2];
-    for (const i of [0, 1] as const) { own.uName.value[i].set(...p.names[i], 0); names[i].place(p.names[i], [1, 0, 0], [0, 1, 0], p.names[2]); }
-    whale.lay(leap(p.leap), p.leap[3]);
+    const [first, second, large] = p.names;
+    names.forEach((name, i) => {
+      if (i > 1) {
+        const [x, y, z] = lampOf(p.towers[i], i === 4 ? 0 : 2), [up, cap, right] = p.over[i - 2];
+        return name.place([x + right, y + up, z], [1, 0, 0], [0, 1, 0], cap, true);
+      }
+      const [x, y, z] = i ? second : first, at: V3 = [i ? x - name.length * large : x, y, z];
+      name.place(at, [1, 0, 0], [0, 1, 0], large);
+      own.uName.value[i].set(...at, 0);
+    });
+    own.uNameOn.value.z = large;
     whale.at(whale.cross[0], bone);
     (whale.uniforms.uMeet.value as THREE.Vector3).set(...bone);
     (whale.uniforms.uFeet.value as THREE.Vector4).set(p.towers[0][0], p.towers[0][1], p.towers[1][0], p.towers[1][1]);
@@ -820,9 +853,9 @@ export function createDvindexStage(): Stage {
       spray = low ? 12 : 21;
       puffs = new Puffs((low ? 12 : 22) + spray, shared);
       whale = new Whale(low ? 7000 : 14000, !low, all);
-      names = [new Sign(words, "dvindex", "product usage", shared, { tint: WARM, halo: 0.8 }), new Sign(words, "dvindex", "billing history", shared, { tint: WARM, halo: 0.8 })];
+      names = NAMES.map((name) => new Sign(words, "dvindex", name, shared, { tint: WARM, halo: 0.8, whole: true }));
       group.add(...towers.map((p) => p.mesh), rocks.mesh, ice[0].mesh, ice[1].mesh, hull.mesh, whale.skin, water);
-      floats.add(mist, puffs.mesh, beams.mesh, glows.mesh, names[0].mesh, names[1].mesh, whale.light);
+      floats.add(mist, puffs.mesh, beams.mesh, glows.mesh, ...names.map((name) => name.mesh), whale.light);
       ready = true;
     },
 
@@ -849,15 +882,6 @@ export function createDvindexStage(): Stage {
       return pose;
     },
 
-    /** Everything the change would touch says what it is, from the moment its line arrives until it is lit. */
-    labels(at, frame) {
-      const t = at * LONG, { towers } = place(frame);
-      return Object.fromEntries([0, 1, 2].map((i) => {
-        const tower = towers[2 + i], [x, y, z] = lampOf(tower, i === 2 ? 0 : 2), from = TOUCH + i * 0.012 + 0.098;
-        return [String(i), { at: [x, y + 1.9 * tower[2], z] as V3, on: smooth(from, from + 0.015, t) * (1 - smooth(YES + 0.1, YES + 0.135, t)) }];
-      }));
-    },
-
     air(at, frame): Partial<Air> {
       const wide = smooth(0.1, 0.24, at * LONG);
       return {
@@ -866,11 +890,11 @@ export function createDvindexStage(): Stage {
       };
     },
 
-    flare: (_, frame) => lampOf(place(frame).towers[1], 1),
+    flare: (_, frame) => lampOf(place(frame, 1).towers[1], 1),
 
     update(at, frame) {
       if (!ready) return false;
-      const t = at * LONG, p = place(frame), { time } = frame, s = tell(t, frame, p, eye, opening()), lamps = [lampOf(p.towers[0], 0), lampOf(p.towers[1], 1)] as const;
+      const t = at * LONG, p = place(frame, t), { time } = frame, s = tell(t, frame, p, eye, opening()), lamps = [lampOf(p.towers[0], 0), lampOf(p.towers[1], 1)] as const;
       if (laid !== p) lay(p);
       own.uCalm.value = s.calm;
       shine(t, s, p);
@@ -934,7 +958,11 @@ export function createDvindexStage(): Stage {
       // the word
       const whole = Math.max(smooth(0.752, 0.772, t), opening()), gone = 1 - smooth(0.05, 0.3, frame.pass);
       own.uHalf.value.set(s.half[0] * (0.62 + 0.38 * whole), s.half[1] * (0.62 + 0.38 * whole), s.loose);
-      for (const i of [0, 1] as const) { names[i].show(s.name[i], s.nameOn * 0.42 * gone); own.uNameOn.value.setComponent(i, s.name[i] * s.nameOn * 0.42 * gone); }
+      names.forEach((name, i) => {
+        const power = s.nameOn[i] * 0.42 * gone;
+        name.show(s.name[i], power);
+        if (i < 2) own.uNameOn.value.setComponent(i, s.name[i] * power);
+      });
 
       // light from the word and from a passing beam on whatever floats
       const glow = (s.half[0] + s.half[1]) * 0.5 * (0.5 + 0.5 * whole), word: V3 = [p.word[0], p.word[1] + p.word[3] * 0.5, p.word[2] + 2];

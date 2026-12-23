@@ -84,7 +84,7 @@ export default async function WorkPage({ params }: WorkPageProps) {
   );
 
   return (
-    <main id="main-content" data-chapter={project.title}>
+    <main id="main-content">
       <article className="scene walk" data-stage={project.stage} data-part="work">
         <Still id={project.stage} opens />
         <Names of={project} />
@@ -134,7 +134,7 @@ export default async function WorkPage({ params }: WorkPageProps) {
           </div>
         </Beat>
 
-        <Beat id="problem" chapter="Problem" {...play(walk.problem)}>
+        <Beat id="problem" {...play(walk.problem)}>
           <div className="chapter" data-words="words">
             <h2>Problem</h2>
             <p className="lead">{project.problem.statement}</p>
@@ -142,7 +142,7 @@ export default async function WorkPage({ params }: WorkPageProps) {
           </div>
         </Beat>
 
-        <Beat id="solution" chapter="Solution" {...play(walk.solution)}>
+        <Beat id="solution" {...play(walk.solution)}>
           <div className="chapter" data-words="words">
             <h2>Solution</h2>
             <p className="lead">{project.solution.statement}</p>
@@ -162,7 +162,7 @@ export default async function WorkPage({ params }: WorkPageProps) {
           </Beat>
         ) : null}
 
-        <section id="how-it-works" data-chapter="How it works">
+        <section id="how-it-works">
           <h2 className="chapter stepsTitle">How it works</h2>
           <ol className="steps">
             {steps.map((step, i) => (
@@ -181,7 +181,7 @@ export default async function WorkPage({ params }: WorkPageProps) {
           </ol>
         </section>
 
-        <Beat id="what-i-built" chapter="What I built" {...play(walk.built)}>
+        <Beat id="what-i-built" {...play(walk.built)}>
           <div className="chapter" data-words="words">
             <h2>What I built</h2>
             <ul className="built">
@@ -197,7 +197,7 @@ export default async function WorkPage({ params }: WorkPageProps) {
 
         {others.map((shot) => screen(shot, walk.built[1], built))}
 
-        <Beat id="results" chapter="Results" {...play(walk.results)} view={built + 1}>
+        <Beat id="results" {...play(walk.results)} view={built + 1}>
           <div className="chapter" data-words="words">
             <h2>Results</h2>
             <p className="lead">{results.statement}</p>
@@ -221,7 +221,7 @@ export default async function WorkPage({ params }: WorkPageProps) {
         </Beat>
       </article>
 
-      <nav className="scene onward" id="next" aria-label="Next case study" data-stage={next.stage} data-part="work" data-chapter="Next">
+      <nav className="scene onward" id="next" aria-label="Next case study" data-stage={next.stage} data-part="work">
         <Still id={next.stage} />
         <Act keys={[[0, 0]]} />
         <Pinned>

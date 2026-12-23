@@ -304,6 +304,7 @@ html:not([data-film="on"]) .places {
   display: none;
 }
 
+/* whoever asked for less motion can start the film here, and stop it again */
 .controls {
   position: fixed;
   z-index: 20;
@@ -325,6 +326,12 @@ html:not([data-film="on"]) .places {
   gap: 0.875rem;
   min-height: 2.75rem;
   padding: 0 1.25rem;
+}
+
+/* a hand moves the moon in the picture itself, so this one only shows for the keyboard */
+.controls:has(input):not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .controls button {
@@ -393,182 +400,53 @@ html:not([data-film="on"]) .places {
   box-shadow: 0 0 0.75rem rgb(200 222 255 / 0.55);
 }
 
-/* ---- the way through a page: footprints from stop to stop, and a lantern where you are ------------------------ */
+/* ---- how far along the page is: a hairline of ice at the top edge ------------------------------------------- */
 
-.route {
+.way {
   position: fixed;
-  z-index: 20;
-  bottom: max(1.25rem, env(safe-area-inset-bottom));
-  left: var(--edge);
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-  padding: 0 1.375rem 0 1.625rem;
-  background: rgb(5 10 20 / 0.84);
-  color: var(--moon);
-  border-radius: 999px;
-  font-size: 1rem;
-  font-weight: 550;
-  transition: opacity 350ms var(--ease);
-}
-
-.route > button {
-  display: none;
-}
-
-.route ol {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  width: 18rem;
-  height: 2.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* all of the way, faint, and the part of it that has been walked */
-.route ol::before,
-.route ol::after {
-  content: "";
-  position: absolute;
-  top: calc(50% - 3.5px);
-  right: 0;
-  left: 0;
-  height: 7px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cg fill='%23f3f7fd'%3E%3Cellipse cx='2.4' cy='1.6' rx='1.9' ry='1.05'/%3E%3Cellipse cx='8.4' cy='5.4' rx='1.9' ry='1.05'/%3E%3C/g%3E%3C/svg%3E") repeat-x;
-}
-
-.route ol::before {
-  opacity: 0.38;
-}
-
-.route ol::after {
-  clip-path: inset(0 calc(100% - var(--way, 0) * 100%) 0 0);
-}
-
-.route li:first-child::after {
-  content: "";
-  position: absolute;
-  z-index: 2;
-  top: 50%;
-  left: calc(var(--way, 0) * 100%);
-  width: 0.625rem;
-  height: 0.625rem;
-  margin: -0.3125rem;
-  border-radius: 50%;
-  background: var(--lamp);
-  box-shadow: 0 0 0.875rem 0.1875rem rgb(255 190 105 / 0.65);
+  z-index: 25;
+  inset: 0 0 auto;
+  height: 2px;
+  background: rgb(166 227 255 / 0.12);
   pointer-events: none;
 }
 
-.route a {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 2.5rem;
-  height: 100%;
-  margin: 0 -1.25rem;
-}
-
-.route a::before {
+.way::after {
   content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0.5625rem;
-  height: 0.5625rem;
-  margin: -0.28125rem;
-  border: 1.5px solid var(--moon);
-  border-radius: 50%;
-  background: #0a1222;
-  transition: transform 200ms var(--ease);
+  display: block;
+  height: 100%;
+  background: #a6e3ff;
+  box-shadow: 0 0 0.375rem rgb(110 205 255 / 0.5);
+  transform: scaleX(var(--way, 0));
+  transform-origin: left;
+  transition: background-color 400ms var(--ease);
 }
 
-.route [data-been] a::before {
-  background: var(--moon);
-}
-
-.route a:focus-visible {
-  outline: 0;
-}
-
-.route a:focus-visible::before {
-  outline: 2px solid var(--lamp);
-  outline-offset: 4px;
-}
-
-@media (hover: hover) {
-  .route a:hover::before {
-    transform: scale(1.45);
+/* without the film nobody has to tell it: it goes along with the page */
+@supports (animation-timeline: scroll()) {
+  html:not([data-film="on"]) .way::after {
+    animation-name: way;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(root);
   }
 }
 
-/* point at a stop, or tab to it, and it says its name */
-@media (min-width: 900px) {
-  .route a span {
-    position: absolute;
-    bottom: calc(100% + 0.5rem);
-    left: 50%;
-    padding: 0.25rem 0.75rem;
-    background: rgb(5 10 20 / 0.92);
-    border-radius: 999px;
-    opacity: 0;
-    pointer-events: none;
-    white-space: nowrap;
-    transform: translate(-50%, 0.25rem);
-    transition: opacity 140ms linear, transform 200ms var(--ease);
+@supports not (animation-timeline: scroll()) {
+  html:not([data-film="on"]) .way {
+    display: none;
+  }
+}
+
+@keyframes way {
+  from {
+    transform: scaleX(0);
   }
 
-  .route :is(a:hover, a:focus-visible) span {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-
-  .route li:first-child a span {
-    left: 0;
-    transform: translate(0, 0.25rem);
-  }
-
-  .route li:first-child :is(a:hover, a:focus-visible) span {
+  to {
     transform: none;
   }
-}
-
-.route p {
-  max-width: none;
-  margin: 0;
-  white-space: nowrap;
-}
-
-.route small {
-  color: #d0dcf0;
-  font-size: 0.9375rem;
-  font-weight: 450;
-}
-
-/* on the first screen nobody has set out yet, and this stands where the trail will be */
-.begin {
-  position: fixed;
-  z-index: 3;
-  bottom: max(1.25rem, env(safe-area-inset-bottom));
-  left: var(--edge);
-  display: grid;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0 1.375rem;
-  background: rgb(5 10 20 / 0.84);
-  color: var(--moon);
-  border-radius: 999px;
-  font-size: 1rem;
-  font-weight: 550;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 350ms var(--ease);
-}
-
-html[data-top="1"] .begin {
-  opacity: 1;
 }
 
 /* ---- scenes, as stills: a picture with its words on the calm side of it, and everything else below on night --- */
@@ -789,6 +667,17 @@ html:not([data-film="on"]) {
 
 .title p {
   text-wrap: balance;
+}
+
+/* a poster line for every project: a few words, set large */
+.project .words h2 {
+  font-size: clamp(2.25rem, 1.35rem + 4.6vw, 3rem);
+  line-height: 1.03;
+  letter-spacing: -0.014em;
+}
+
+.words strong {
+  font-weight: 650;
 }
 
 .links {
@@ -1176,17 +1065,8 @@ html[data-ground="day"] .sceneDawn {
     }
   }
 
-  /* two lines, as long as each other */
-  .sceneCredit .words {
-    max-width: calc(min(46vw, 41rem) + var(--edge));
-  }
-
-  .sceneCredit .words p {
-    max-width: 36rem;
-  }
-
-  .sceneCredit .words h2 {
-    font-size: clamp(1.75rem, 2.55vw, 2.5rem);
+  .project .words h2 {
+    font-size: clamp(2.5rem, 4.1vw, 4rem);
   }
 
   /* the name in the sky begins just right of the middle */
@@ -1267,12 +1147,6 @@ html[data-film="on"] {
     position: fixed;
   }
 
-  /* the first picture is a poster; the way begins when you do */
-  &[data-top="1"] .route:not(:focus-within) {
-    opacity: 0;
-    visibility: hidden;
-  }
-
   /* there is no moon to move */
   &[data-ground="day"] .controls:has(input),
   &[data-moon="none"] .controls:has(input) {
@@ -1282,6 +1156,23 @@ html[data-film="on"] {
 
   &[data-ground="day"] {
     --fg: var(--ink);
+  }
+
+  /* ice in the sun */
+  &[data-ground="day"] .way {
+    background: rgb(36 116 176 / 0.16);
+  }
+
+  &[data-ground="day"] .way::after {
+    background: #2f86c6;
+    box-shadow: none;
+  }
+
+  /* how far from the bottom edge everything stays that stands down there. A button in the corner needs more */
+  --low: 2.5rem;
+
+  &:has(.controls > button) {
+    --low: 5rem;
   }
 
   /* one hand moves the moon sideways, the page still scrolls up and down */
@@ -1410,8 +1301,7 @@ html[data-film="on"] {
     position: fixed;
     z-index: 2;
     right: 0;
-    /* clear of the route, however low the window is */
-    bottom: max(11svh, 5.25rem);
+    bottom: max(11svh, var(--low));
     left: 0;
     height: 0;
     padding: 0;
@@ -1446,7 +1336,7 @@ html[data-film="on"] {
   .proof {
     position: absolute;
     right: var(--edge);
-    bottom: 6.25rem;
+    bottom: calc(var(--low) + 1.25rem);
     width: min(48vw, var(--natural, 26rem));
     max-width: none;
     margin: 0;
@@ -1474,7 +1364,7 @@ html[data-film="on"] {
 
   .sceneStocklane .words {
     right: var(--edge);
-    width: min(33vw, 33rem);
+    width: clamp(19rem, 33vw, 33rem);
   }
 
   .sceneStocklane .proof {
@@ -1500,14 +1390,12 @@ html[data-film="on"] {
     --w: min(60vw, 52rem);
   }
 
-  /* above the line that shows the way */
   .credits {
     position: absolute;
     right: 0;
-    bottom: 5rem;
+    bottom: var(--low);
     left: 0;
     margin: 0;
-    padding-right: calc(var(--edge) + 8.5rem);
   }
 
   /* ---- a place with more to read: one part after another, each with the screen to itself ---- */
@@ -1543,10 +1431,10 @@ html[data-film="on"] {
     bottom: calc(-1 * var(--screen));
   }
 
-  /* `--head` and `--foot` are the room the menu and the way need */
+  /* `--head` is the room the menu needs, `--foot` keeps the last line off the edge */
   .beat .pin {
     --head: 5rem;
-    --foot: 6.25rem;
+    --foot: calc(var(--low) + 1.25rem);
     display: flex;
     flex-direction: column;
     padding: var(--head) var(--edge) var(--foot);
@@ -1601,138 +1489,6 @@ html[data-film="on"] {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-}
-
-@media (max-width: 899px) {
-  /* the way folds into the name of the place you are at */
-  .route {
-    padding: 0;
-  }
-
-  .route > button {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    max-width: calc(100vw - 2 * var(--edge));
-    min-height: 2.75rem;
-    padding: 0 1rem;
-    border: 0;
-    border-radius: 999px;
-    background: none;
-    color: inherit;
-    font: inherit;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  /* whoever started the film in spite of less motion has a button next to it that stops it again */
-  body:has(.controls > button) .route > button {
-    max-width: calc(100vw - 2 * var(--edge) - 10.5rem);
-  }
-
-  .route .where {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 0.625rem;
-    min-width: 0;
-    height: 1.5em;
-    line-height: 1.5;
-    overflow: hidden;
-  }
-
-  .route .where > span {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* the page says that itself, and here the room is needed for the part */
-  .route .under {
-    display: none;
-  }
-
-  .route > button svg {
-    flex: none;
-    width: 0.75rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.5;
-    transition: transform 200ms var(--ease);
-  }
-
-  .route[data-open] > button svg {
-    transform: scaleY(-1);
-  }
-
-  .route > p {
-    display: none;
-  }
-
-  .route ol {
-    position: absolute;
-    bottom: calc(100% + 0.5rem);
-    left: 0;
-    flex-direction: column;
-    width: max-content;
-    height: auto;
-    padding: 0.5rem 1.375rem 0.5rem 1.25rem;
-    background: rgb(5 10 20 / 0.95);
-    border-radius: 1.25rem;
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(0.5rem);
-    transition: opacity 180ms var(--ease), transform 180ms var(--ease), visibility 180ms;
-  }
-
-  .route[data-open] ol {
-    opacity: 1;
-    visibility: visible;
-    transform: none;
-  }
-
-  .route ol::before,
-  .route ol::after {
-    top: 1.875rem;
-    right: auto;
-    bottom: 1.875rem;
-    left: calc(1.25rem + 1px);
-    width: 7px;
-    height: auto;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='12'%3E%3Cg fill='%23f3f7fd'%3E%3Cellipse cx='1.6' cy='2.4' rx='1.05' ry='1.9'/%3E%3Cellipse cx='5.4' cy='8.4' rx='1.05' ry='1.9'/%3E%3C/g%3E%3C/svg%3E") repeat-y;
-  }
-
-  .route ol::after {
-    clip-path: inset(0 0 calc(100% - var(--way, 0) * 100%) 0);
-  }
-
-  .route li:first-child::after {
-    top: calc(1.875rem + var(--way, 0) * (100% - 3.75rem));
-    left: calc(1.25rem + 4.5px);
-  }
-
-  .route a {
-    display: flex;
-    align-items: center;
-    width: auto;
-    height: 2.75rem;
-    margin: 0;
-    padding-left: 1.75rem;
-    text-decoration: none;
-  }
-
-  .route a::before {
-    left: 4.5px;
-  }
-
-  /* a phone on its side */
-  @media (max-height: 480px) {
-    .route a {
-      height: 2.25rem;
-    }
   }
 }
 
@@ -1818,12 +1574,12 @@ html[data-film="on"] {
     /* the first picture is all sky and snow, and the words stand below it */
     .sceneName .title {
       top: auto;
-      bottom: 5rem;
+      bottom: var(--low);
     }
 
     .project .proof {
       right: var(--edge);
-      bottom: 5rem;
+      bottom: var(--low);
       left: var(--edge);
       width: auto;
     }
@@ -1841,7 +1597,7 @@ html[data-film="on"] {
     }
 
     .captions {
-      bottom: 6.25rem;
+      bottom: calc(var(--low) + 1.25rem);
     }
 
     .captions li {
@@ -1862,15 +1618,10 @@ html[data-film="on"] {
       margin-top: calc(0.75rem - var(--press));
     }
 
-    .credits {
-      bottom: 5rem;
-      padding-right: var(--edge);
-    }
-
     /* the picture has the upper half, and what there is to read stands on the bottom edge */
     .beat .pin {
       --head: 4.25rem;
-      --foot: 5.25rem;
+      --foot: var(--low);
     }
 
     .beat:not(.showing) .pin::before {
@@ -2238,7 +1989,7 @@ html[data-film="on"] {
   }
 
   .walk .productShot {
-    width: min(100%, var(--natural), (var(--screen) - 16rem) * var(--ratio));
+    width: min(100%, var(--natural), (var(--screen) - 13.5rem) * var(--ratio));
     margin: 0;
   }
 
@@ -2280,7 +2031,7 @@ html[data-film="on"] {
     }
 
     .walk .productShot {
-      width: min(100%, (var(--screen) - 15rem) * var(--ratio-small));
+      width: min(100%, (var(--screen) - 12.25rem) * var(--ratio-small));
     }
   }
 
@@ -2322,6 +2073,10 @@ html[data-film="on"] {
       --y: 15%;
     }
 
+    .project .words h2 {
+      font-size: clamp(2.25rem, 3.4vw, 3rem);
+    }
+
     .sceneName .workList {
       --y: 4.5rem;
       width: min(42vw, 34rem);
@@ -2361,7 +2116,7 @@ html[data-film="on"] {
 
   @media (max-height: 600px) and (max-width: 759px) {
     .project .words h2 {
-      font-size: 1.5rem;
+      font-size: 2rem;
     }
 
     .project .words p {
@@ -2408,7 +2163,7 @@ html[data-film="on"] {
     }
   }
 
-  /* a low window: words are set smaller, so that all of them stand above the bar */
+  /* a low window: words are set smaller, so that there is room for all of them */
   @media (max-height: 560px) and (min-aspect-ratio: 5/4) {
     .project .words {
       --y: 4.5rem;
@@ -2418,7 +2173,7 @@ html[data-film="on"] {
     }
 
     .project .words h2 {
-      font-size: 1.375rem;
+      font-size: 1.875rem;
     }
 
     .project .words p {
@@ -2428,7 +2183,7 @@ html[data-film="on"] {
     }
 
     .sceneLoop .proof {
-      bottom: 5.25rem;
+      bottom: var(--low);
       width: auto;
       max-width: 52vw;
     }
@@ -2454,6 +2209,12 @@ html[data-film="on"] {
 
   /* a phone on its side, or a page at twice its size */
   @media (max-height: 480px) and (min-aspect-ratio: 5/4) {
+    --low: 1.5rem;
+
+    &:has(.controls > button) {
+      --low: 4rem;
+    }
+
     .filmLabel b {
       min-height: 0;
       font-size: 0.875rem;
@@ -2463,26 +2224,7 @@ html[data-film="on"] {
       padding: 0.0625rem 0.5rem;
     }
 
-    /* three towers close together: each pin is longer than the one before */
-    .filmLabel[data-label="dvindex:1"] b {
-      bottom: 2.375rem;
-
-      &::after {
-        height: 2.375rem;
-      }
-    }
-
-    .filmLabel[data-label="dvindex:2"] b {
-      bottom: 3.125rem;
-
-      &::after {
-        height: 3.125rem;
-      }
-    }
-
-    .route,
-    .controls,
-    .begin {
+    .controls {
       bottom: max(0.625rem, env(safe-area-inset-bottom));
     }
 
@@ -2535,21 +2277,17 @@ html[data-film="on"] {
       --w: min(52vw, 31rem);
     }
 
-    .sceneDvindex .words h2 {
-      font-size: 1.25rem;
-    }
-
     .words .links .quiet {
       font-size: 0.9375rem;
     }
 
     .captions {
-      bottom: 4rem;
+      bottom: calc(var(--low) + 0.5rem);
     }
 
     .project .proof {
       right: var(--edge);
-      bottom: 4rem;
+      bottom: var(--low);
       left: auto;
       width: auto;
       max-width: 40vw;
@@ -2589,7 +2327,7 @@ html[data-film="on"] {
 
     .beat .pin {
       --head: 3.75rem;
-      --foot: 4.25rem;
+      --foot: var(--low);
     }
 
     .beat .pin::before {
@@ -2615,7 +2353,7 @@ html[data-film="on"] {
     }
 
     .walk .productShot {
-      width: min(100%, var(--natural), (var(--screen) - 10.5rem) * var(--ratio));
+      width: min(100%, var(--natural), (var(--screen) - 7.75rem) * var(--ratio));
     }
 
     /* a low picture is a narrow one, and what is written under it may be wider */
@@ -2641,7 +2379,6 @@ html[data-film="on"] {
     /* no room below the words, so beside them */
     .credits {
       right: var(--edge);
-      bottom: 4rem;
       left: auto;
       flex-direction: column;
       align-items: flex-start;
@@ -2660,7 +2397,7 @@ html[data-film="on"] {
     }
 
     .project .words h2 {
-      font-size: 1.1875rem;
+      font-size: 1.625rem;
     }
 
     .project .words p {
@@ -2786,11 +2523,11 @@ html[data-film="on"] {
   }
 }
 
+/* none at all: with even 1 ms, everything on the page would take up its new place a moment late */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    transition-delay: 0s !important;
-    transition-duration: 1ms !important;
+    transition: none !important;
   }
 }

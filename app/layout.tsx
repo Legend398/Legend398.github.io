@@ -21,7 +21,7 @@ const anek = localFont({
 });
 
 const title = `${profile.name}, software engineer and founder of DVIndex`;
-const description = "Software engineer and founder of DVIndex, an AI data engineer that works across your databases and shows its work. See DVIndex and three smaller projects.";
+const description = "Software engineer and founder of DVIndex: all your databases, one IDE, and an AI data engineer inside. See it here, with three smaller projects.";
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,

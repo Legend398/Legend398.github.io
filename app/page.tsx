@@ -61,6 +61,18 @@ function Links({ project, short = false }: { project: Project; short?: boolean }
   );
 }
 
+/** The headline is a poster line and doesn’t say whose it is. So the name stands out where the text gets to it. */
+function Named({ text, name }: { text: string; name: string }) {
+  const at = text.indexOf(name);
+  return (
+    <>
+      {text.slice(0, at)}
+      <strong>{name}</strong>
+      {text.slice(at + name.length)}
+    </>
+  );
+}
+
 /** The first few courses are there to be read, the rest for whoever wants to know. */
 const SHOWN = 3;
 
@@ -98,7 +110,7 @@ function Courses({ list }: { list: readonly (typeof certificates)[number][] }) {
  */
 export default function HomePage() {
   return (
-    <main className="home" id="main-content" data-chapter="Start">
+    <main className="home" id="main-content">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <section className="scene sceneName" data-stage="name" aria-label="Introduction">
@@ -131,19 +143,20 @@ export default function HomePage() {
         <section
           className={`scene project scene${project.stage[0].toUpperCase()}${project.stage.slice(1)}`}
           id={project.stage}
-          data-chapter={project.title}
           data-stage={project.stage}
           data-part="work"
           key={project.slug}
-          aria-labelledby={`${project.stage}-title`}
+          aria-label={project.title}
         >
           <Still id={project.stage} />
           <Names of={project} />
           <Act {...beside(project)} />
           <Pinned>
             <div className="words" data-words="words" data-to={PACE[project.stage]!.away}>
-              <h2 id={`${project.stage}-title`}>{project.claim}</h2>
-              <p>{project.pitch ?? project.summary}</p>
+              <h2>{project.claim}</h2>
+              <p>
+                <Named text={project.pitch} name={project.title} />
+              </p>
               <p className="about">
                 {project.kind}, {project.date.replace(/^Since/, "since")}
               </p>
@@ -164,7 +177,7 @@ export default function HomePage() {
 
       <section className="scene sceneStorm" data-stage="storm" data-part="about" aria-labelledby="about-title">
         <Still id="storm" />
-        <Act id="about" chapter="About me" {...ACTS.face} />
+        <Act id="about" {...ACTS.face} />
         <Captions lines={about.captions.storm} />
         <Pinned>
           <div className="words" data-words="face" data-from="0.24">
@@ -184,7 +197,7 @@ export default function HomePage() {
       {/* every chapter is a wall of the room, where its name glows on the timber */}
       <section className="scene sceneRoom" data-stage="room" data-part="about" aria-label="Work, degree, courses and tools">
         <Still id="room" />
-        <Beat as="div" id="enlab" chapter="Experience" keys={[[0, 0], [0.2, 2.4]]}>
+        <Beat as="div" id="enlab" keys={[[0, 0], [0.2, 2.4]]}>
           <div className="wall" data-words="wall">
             <h2 className="glows">{enlab.title}</h2>
             <p className="when">{enlab.role}</p>
@@ -193,7 +206,7 @@ export default function HomePage() {
             ))}
           </div>
         </Beat>
-        <Beat as="div" id="education" chapter="Education" keys={[[0.32, 0], [0.47, 2]]}>
+        <Beat as="div" id="education" keys={[[0.32, 0], [0.47, 2]]}>
           <div className="wall" data-words="wall">
             <h2 className="glows">Degree</h2>
             <p>{about.degree}</p>
@@ -205,7 +218,7 @@ export default function HomePage() {
             </details>
           </div>
         </Beat>
-        <Beat as="div" className="low" id="tools" chapter="Tools" keys={[[0.6, 0], [0.76, 2]]}>
+        <Beat as="div" className="low" id="tools" keys={[[0.6, 0], [0.76, 2]]}>
           <div className="wall tools" data-words="wall">
             <h2>Tools I use</h2>
             <p className="glows">{about.tools}</p>
@@ -217,8 +230,8 @@ export default function HomePage() {
 
       <section className="scene sceneDawn" data-stage="dawn" data-part="contact" aria-labelledby="contact-title">
         <Still id="dawn" />
-        <Act id="map" chapter="Map" {...ACTS.above} />
-        <Act id="contact" chapter="Contact" {...ACTS.contact} />
+        <Act id="map" {...ACTS.above} />
+        <Act id="contact" {...ACTS.contact} />
         <Pinned>
           {/* the places of the night, seen from above */}
           <nav className="places" aria-label="Back to a place">

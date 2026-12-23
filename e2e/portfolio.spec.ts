@@ -9,7 +9,7 @@ const words = {
   home: [
     profile.name, profile.intro,
     ...projects.flatMap((project) => [
-      project.title, project.line, project.claim, project.pitch ?? project.summary, `${project.kind}, ${project.date.replace(/^Since/, "since")}`, project.ranking?.text ?? "", project.shot?.caption ?? "", project.ending?.caption ?? "", ...(project.ending?.session ?? []).map(([, text]) => text),
+      project.title, project.line, project.claim, project.pitch, `${project.kind}, ${project.date.replace(/^Since/, "since")}`, project.ranking?.text ?? "", project.shot?.caption ?? "", project.ending?.caption ?? "", ...(project.ending?.session ?? []).map(([, text]) => text),
       ...(project.captions ?? []).map((caption) => caption.text),
     ]),
     about.heading, about.body, ...[...about.captions.storm, ...about.captions.window].map((caption) => caption.text), about.degree, about.tools, about.also,
@@ -147,7 +147,8 @@ test("the list of work leads to every project, and from there to its case study"
     await link.click();
     const place = page.locator(target!);
     await expect(place).toBeInViewport();
-    await expect(place.getByRole("heading", { name: title })).toBeInViewport();
+    // over a project stands its poster line, and the text under that has its name in bold
+    await expect(place.locator("h2, .words strong").filter({ hasText: title })).toBeInViewport();
   }
   for (const project of projects) {
     await page.goto("/");
@@ -299,12 +300,12 @@ for (const [width, height, what] of [
 
 test("the whole list of work is there in a low window too", async ({ page }) => {
   await openUnlit(page, "/");
-  const last = page.locator(".workList li").last(), bar = page.locator(".route");
+  const last = page.locator(".workList li").last();
   for (const [width, height] of [[640, 360], [667, 375], [844, 390], [360, 520], [360, 560], [1097, 490], [1280, 540], [1280, 600]]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => scrollTo(0, document.getElementById("work")!.getBoundingClientRect().top + scrollY));
-    const end = async () => { const [list, below] = [await last.boundingBox(), await bar.boundingBox()]; return below!.y - list!.y - list!.height; };
-    await expect.poll(end, `it ends above the bar at ${width} by ${height}`).toBeGreaterThanOrEqual(0);
+    const end = async () => { const list = await last.boundingBox(); return height - list!.y - list!.height; };
+    await expect.poll(end, `it ends inside the window at ${width} by ${height}`).toBeGreaterThanOrEqual(0);
     await expect(last).toBeInViewport({ ratio: 1 });
   }
 });
@@ -423,19 +424,47 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("every chapter in the list at the foot leads to its own place", async ({ page }) => {
-  for (const path of ["/", ...casePages]) {
+test("a thin line at the top edge fills on the way through a page", async ({ page }) => {
+  const line = page.locator(".way"), part = () => line.evaluate((element) => Number(element.style.getPropertyValue("--way")));
+  /** How much of it is lit, as it is drawn. */
+  const lit = () => line.evaluate((element) => new DOMMatrixReadOnly(getComputedStyle(element, "::after").transform).a);
+  for (const path of ["/", casePages[0]]) {
     await openUnlit(page, path);
-    // at the top of a page the list is still out of sight
-    const links = page.locator(".route ol a");
-    await expect(links.nth(5)).toBeAttached();
-    const lost = await links.evaluateAll((all) => all.filter((a) => !document.getElementById(new URL((a as HTMLAnchorElement).href).hash.slice(1))).map((a) => a.textContent));
-    expect(lost, `on ${path}`).toEqual([]);
+    for (const { width, height } of [sizes[1], sizes[3]]) {
+      await page.setViewportSize({ width, height });
+      expect(await line.boundingBox(), `${path} at ${width} px`).toEqual({ x: 0, y: 0, width, height: 2 });
+      // nobody presses it or hears of it, and it covers nothing that can be pressed
+      await expect(line).toHaveAttribute("aria-hidden", "true");
+      await expect(line).toHaveCSS("pointer-events", "none");
+      // the way from the room into the open is one of the acts, but nobody stops there
+      const acts = await page.locator("[data-play]").evaluateAll((all) => all.map((act) => (act as HTMLElement).dataset.passing === undefined));
+      const which = acts.flatMap((stop, i) => (stop ? [i] : [])), stops = await stopsOf(page), filled: number[] = [];
+      for (const [i, y] of stops.entries()) {
+        await page.evaluate((to) => scrollTo(0, to), y);
+        // what plays at a stop fills the way to the next one
+        await expect.poll(async () => Math.floor((await part()) * (acts.length - 1) + 0.01), `${path} at ${width} px, stop ${i + 1} of ${stops.length}`).toBe(which[i]);
+        let before = -1;
+        await expect.poll(async () => { const now = await part(), same = now === before; before = now; return same; }, "it comes to rest").toBe(true);
+        expect(await lit()).toBeCloseTo(before, 2);
+        filled.push(before);
+      }
+      // the title of a case study plays for a moment by itself
+      expect(filled[0], "as good as empty at the start").toBeLessThan(0.03);
+      expect(filled.at(-1), "full at the end").toBe(1);
+      expect(filled, "it only ever fills").toEqual([...filled].sort((a, b) => a - b));
+    }
     await page.unrouteAll();
+    // the stills have the same line. There the browser moves it along with the page
+    await openStills(page, path);
+    await expect.poll(lit).toBeCloseTo(0, 2);
+    await page.evaluate(() => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2));
+    await expect.poll(lit).toBeCloseTo(0.5, 1);
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(lit).toBeCloseTo(1, 2);
   }
 });
 
-test("nothing on the picture looks like a video player", async ({ page }) => {
+test("nothing on the picture looks like a video player, or tells anybody what to do", async ({ page }) => {
   // everything that lies on the picture is outside <main>. In it there is a real recording of DVIndex, and a button that plays that
   const buttons = page.getByRole("button", { name: /play|pause|stop|move|sound|mute/i }).and(page.locator("button:not(main *)"));
   for (const path of ["/", casePages[0]]) {
@@ -445,6 +474,11 @@ test("nothing on the picture looks like a video player", async ({ page }) => {
       await expect(buttons, `${path} at ${size.width} px`).toHaveText(["Pause the picture"]);
       await expect(buttons, `${path} at ${size.width} px, for nobody to see`).not.toBeInViewport();
       await expect(page.getByRole("slider", { name: "Move the moon" })).toHaveCount(size.width < 760 ? 0 : 1);
+      if (size.width >= 760) await expect(page.locator(".controls"), "a hand moves the moon itself").toHaveCSS("opacity", "0");
+      // the first screen has the menu and its own words, and nothing else
+      const own = (await linesOf(page)).filter((line) => line.floats && line.y < size.height).map((line) => line.text.trim());
+      expect(own.filter((text) => !/^(Himanshu|Kumar|Himanshu Kumar|Work|About|Resume|Contact)$/.test(text)), `${path} at ${size.width} px`).toEqual([]);
+      await expect(page.getByText(/scroll|swipe/i)).toHaveCount(0);
     }
   }
 });
@@ -464,6 +498,7 @@ test("the keyboard pauses the film and moves the moon, and the pause is kept", a
 
   const moon = page.getByRole("slider", { name: "Move the moon" });
   await moon.focus();
+  await expect(page.locator(".controls"), "it shows for whoever got to it").toHaveCSS("opacity", "1");
   for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
   await expect(moon).toHaveValue("3");
   await page.keyboard.press("Home");
@@ -526,17 +561,21 @@ test.describe("with reduced motion", () => {
     await filmIs(page, "on");
     await expect(play).toHaveCount(0);
     // whoever is better off without motion can always see how to stop it
-    const stop = page.getByRole("button", { name: "Stop the motion" }), way = page.getByRole("navigation", { name: "Chapters" });
+    const stop = page.getByRole("button", { name: "Stop the motion" });
     await expect(stop, "the keyboard is still at the same button").toBeFocused();
     await page.goto("/#credit");
-    await expect(way.locator("[aria-current]")).toHaveText("Credit Risk Explorer");
+    await expect(page.getByRole("heading", { name: projects[3].claim })).toBeInViewport();
     for (const size of [sizes[0], sizes[1], sizes[3]]) {
       await page.setViewportSize(size);
       await expect(stop).toBeInViewport({ ratio: 1 });
-      await expect.poll(async () => {
-        const [left, right] = [await way.boundingBox(), await stop.boundingBox()];
-        return left && right ? right.x - left.x - left.width : -1;
-      }, `the two buttons at the foot lie side by side at ${size.width} px`).toBeGreaterThan(4);
+      const under = () => stop.evaluate((button) => {
+        const own = button.getBoundingClientRect();
+        return [...document.querySelectorAll("main a, main button")].filter((other) => {
+          const box = other.getBoundingClientRect();
+          return other.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && box.width > 0 && box.left < own.right && box.right > own.left && box.top < own.bottom && box.bottom > own.top;
+        }).map((other) => other.textContent);
+      });
+      await expect.poll(under, `it lies on nothing else there is to press at ${size.width} px`).toEqual([]);
     }
     await stop.click();
     await filmIs(page, "ask");

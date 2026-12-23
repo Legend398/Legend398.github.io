@@ -15,7 +15,7 @@ const partIs = (page: Page, name: string) => expect(page.locator("html")).toHave
 
 const jump = (page: Page, id: string) => page.evaluate((place) => { location.hash = place; }, id);
 
-/** With a mouse there is a slider for it. On a phone a finger pulls it along, anywhere on the picture. */
+/** The keyboard has a slider for it on a large screen. On a phone a finger pulls it along, anywhere on the picture. */
 async function moonTo(page: Page, side: "left" | "right") {
   const slider = page.getByRole("slider", { name: "Move the moon" });
   if (await slider.isVisible()) return slider.press(side === "right" ? "End" : "Home");
@@ -76,10 +76,12 @@ for (const [device, options] of [
       await page.evaluate(() => window.scrollTo(0, 0));
       await expectShown(page.getByRole("heading", { level: 1 }), patient.timeout);
       await page.evaluate((y) => window.scrollTo(0, y), story);
+      const way = () => page.locator(".way").evaluate((line) => Number(line.style.getPropertyValue("--way"))), before = await way();
       await expectShown(page.getByText(projects[0].captions![0].text), patient.timeout);
       await pressPause(page);
       await still(page);
       await expectShown(page.getByText(projects[0].captions![0].text), patient.timeout);
+      expect(await way(), "the line at the top has filled while the scene was playing, without anybody scrolling").toBeGreaterThan(before);
       expect(await page.evaluate(() => scrollY), "the page is where the film is").toBeGreaterThan(story);
       await pressPause(page);
       await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { message: "it plays on at its own stop", ...patient }).toBe(story);
@@ -164,10 +166,11 @@ test.describe("with a finger", () => {
     await page.setViewportSize({ width: 640, height: 360 });
     const [, , , , turned] = await stopsOf(page);
     expect(turned).toBeLessThan(next);
-    await expect.poll(up, { message: "the next place", timeout: 120_000 }).toContainEqual(expect.stringContaining(train.claim));
+    const headline = train.claim.replace(/\s+/g, " ");
+    await expect.poll(up, { message: "the next place", timeout: 120_000 }).toContainEqual(expect.stringContaining(headline));
     expect(await here(), "the page is still at that stop").toBe(turned);
     // the real thing at the end of it was up as well, and only then the next place
-    expect((await up()).map((text) => [...lines, sea.shot!.caption!, train.claim].find((line) => text.includes(line)))).toEqual([...lines.slice(1), sea.shot!.caption, train.claim]);
+    expect((await up()).map((text) => [...lines, sea.shot!.caption!, headline].find((line) => text.includes(line)))).toEqual([...lines.slice(1), sea.shot!.caption, headline]);
   });
 });
 

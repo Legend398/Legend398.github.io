@@ -2,9 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { Chapter, Director } from "./director";
+import type { Director } from "./director";
 import { mode, remember, type Mode } from "./mode";
-import { Route } from "./Route";
 
 /** Leaves the film for the stills. They are laid out differently, so it goes back to the same place. */
 function leave(next: Mode, where: HTMLElement | null) {
@@ -12,7 +11,7 @@ function leave(next: Mode, where: HTMLElement | null) {
   if (where && window.scrollY > 40) requestAnimationFrame(() => where.scrollIntoView());
 }
 
-/** The picture behind every page, the way through it, and a slider that moves the moon. Nothing on it looks like a video player. The menu goes in between, so that the keyboard gets to the pause first. */
+/** The picture behind every page, and the bar at the top edge that fills on the way through it. There is nothing on the picture to press: what the keyboard needs shows once it gets there. The menu goes in between, so that the pause comes first. */
 export function Film({ children }: { children: ReactNode }) {
   const playing = useSyncExternalStore(mode.subscribe, mode.get, mode.server);
   const path = usePathname();
@@ -22,9 +21,7 @@ export function Film({ children }: { children: ReactNode }) {
   const moon = useRef<HTMLInputElement>(null);
   const director = useRef<Director | null>(null);
   const [paused, setPaused] = useState(false);
-  const line = useRef<HTMLElement>(null);
-  const [chapters, setChapters] = useState<readonly Chapter[]>([]);
-  const [here, setHere] = useState(0);
+  const bar = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (playing !== "on") return;
@@ -33,18 +30,13 @@ export function Film({ children }: { children: ReactNode }) {
       const { Director } = await import("./director").catch(() => ({ Director: null }));
       // without it nobody would ever tell the words when to show
       if (!Director) return mode.set("none");
-      if (cancelled || !canvas.current || !layer.current || !probe.current) return;
+      if (cancelled || !canvas.current || !layer.current || !probe.current || !bar.current) return;
       open = new Director({
         canvas: canvas.current,
         layer: layer.current,
         probe: probe.current,
+        bar: bar.current,
         moon: () => moon.current,
-        route: () => line.current,
-        chapters: (list) => {
-          setChapters(list);
-          setHere(0);
-        },
-        here: setHere,
         giveUp(why, where) {
           leave("none", where);
           canvas.current?.setAttribute("data-stopped", why);
@@ -88,7 +80,7 @@ export function Film({ children }: { children: ReactNode }) {
   const asked = playing === "on" && remember.get("film") === "play";
   const change = () => {
     remember.set("film", asked ? "stills" : "play");
-    if (asked) leave("ask", document.getElementById(chapters[here]?.id ?? ""));
+    if (asked) leave("ask", director.current?.where ?? null);
     else mode.set("on");
   };
 
@@ -105,12 +97,7 @@ export function Film({ children }: { children: ReactNode }) {
         <canvas ref={canvas} />
       </div>
       <div className="filmProbe" ref={probe} aria-hidden="true" />
-      {playing === "on" && path === "/" ? (
-        <p className="begin" aria-hidden="true">
-          Scroll to start walking
-        </p>
-      ) : null}
-      {playing === "on" && chapters.length > 2 ? <Route line={line} chapters={chapters} here={Math.min(here, chapters.length - 1)} under={path === "/" ? undefined : chapters[0].name} /> : null}
+      <div className="way" ref={bar} aria-hidden="true" />
       {playing === "ask" || asked ? (
         <div className="controls" data-solid>
           <button type="button" onClick={change}>

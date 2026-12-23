@@ -6,7 +6,7 @@ It is told as one film. The page opens on a snowfield at night with a name in th
 
 ## How the film works
 
-**The page has stops, and the film plays from one to the next.** It scrolls like any other page. Every section marked `data-stage` names a place, and every element marked `data-play` in it is a stop: it lists the moments of the place that play there, each with its second. One swipe leads to the next stop, and what happens there plays by itself. `lib/acts.ts` has the timing. `components/film/timeline.ts` knows which moment it is, and `components/film/director.ts` asks the world for that picture, brings the words up in step with it, and draws less on a machine that cannot keep up. While the film is paused, scrolling alone moves it.
+**The page has stops, and the film plays from one to the next.** It scrolls like any other page. Every section marked `data-stage` names a place, and every element marked `data-play` in it is a stop: it lists the moments of the place that play there, each with its second. One swipe leads to the next stop, and what happens there plays by itself. A thin line along the top edge fills on the way. `lib/acts.ts` has the timing. `components/film/timeline.ts` knows which moment it is, and `components/film/director.ts` asks the world for that picture, brings the words up in step with it, and draws less on a machine that cannot keep up. While the film is paused, scrolling alone moves it.
 
 **The world is drawn live.** `world/world.ts` draws it with three.js on one canvas that stays when you go from page to page. Most places stand on a square of snow, 44 m wide. Its shape is a height map, and moonlight and lantern light are traced through that map, so footprints, letters and drifts cast real shadows. The mountains behind it are the Dhauladhar range, from elevation data.
 
@@ -16,7 +16,7 @@ It is told as one film. The page opens on a snowfield at night with a name in th
 
 | `data-film` | When | What there is |
 |---|---|---|
-| `on` | the usual case | the film, and on a large screen a control that moves the moon (on a phone a finger does that). A pause button is there for the keyboard and for screen readers, and only shows once somebody gets to it. Whoever came here from `ask` also sees a button that stops the film again |
+| `on` | the usual case | the film, with nothing on it to press. A mouse or a finger moves the moon. For the keyboard and for screen readers there is a pause button, and on a large screen a slider for the moon, and both only show once somebody gets to them. Whoever came here from `ask` also sees a button that stops the film again |
 | `ask` | reduced motion or a data saver is switched on | one still for every place, and a button that plays the film |
 | `none` | no WebGL 2, no graphics card, too slow, or the world could not be fetched | the stills |
 | not set | JavaScript is off | the stills |
