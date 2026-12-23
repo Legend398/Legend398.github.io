@@ -75,6 +75,13 @@ export async function openStills(page: Page, path: string) {
   return answer;
 }
 
+/** Nobody sees this button until the keyboard gets to it, and then it lies on top of the menu. So go there, press it, and leave it again. */
+export const pauseOf = (page: Page) => page.getByRole("button", { name: /^(Pause the picture|Let the picture move)$/ });
+export async function pressPause(page: Page) {
+  await pauseOf(page).press("Enter");
+  await pauseOf(page).blur();
+}
+
 /**
  * The film's layout with its controls and without its picture, which is what a visitor sees while it loads.
  * The files of the world are asked for and never answered, so nothing slow is drawn.
@@ -83,7 +90,7 @@ export async function openUnlit(page: Page, path: string) {
   await page.route(/\/world\/[^/]+\.(png|webp|bin)$/, () => undefined);
   const answer = await page.goto(`${path}?film=on`);
   await filmIs(page, "on");
-  await expect(page.getByRole("group", { name: "Picture and sound" })).toBeVisible();
+  await expect(pauseOf(page)).toBeAttached();
   // everything has been measured and the first words are up
   await expect(page.locator("html")).toHaveAttribute("data-told");
   return answer;
@@ -274,8 +281,7 @@ export async function readThrough(page: Page, look?: () => Promise<void>) {
   await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
   // whoever wants to read everything opens the lists too
   await page.evaluate(() => document.querySelectorAll("details").forEach((list) => { list.open = true; }));
-  const pause = page.getByRole("button", { name: "Pause the picture" });
-  if (await pause.getAttribute("aria-pressed") === "false") await pause.click();
+  if (await pauseOf(page).textContent() === "Pause the picture") await pressPause(page);
   const { high, wide } = await page.evaluate(() => ({ high: innerHeight, wide: document.documentElement.clientWidth }));
   const shown: Line[] = [], lines = new Map<string, string>(), whole = new Set<string>(), clashes = new Set<string>();
   let from = 0, up = "", who = "", last = false;

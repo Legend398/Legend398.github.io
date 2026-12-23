@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { about, certificates, contact, credits, enlab, profile, projects, type Project } from "../lib/portfolio";
 import {
   casePages, expect, expectNoSidewaysScroll, filmIs, finger, forgive, hardToRead, linesOf, missingPictures, notIn, nowhere, openStills, openUnlit,
-  pages, pretendCard, printedOver, readThrough, scrollThrough, sizes, smallTargets, stayHere, stopsOf, tabThrough, test, watch,
+  pages, pauseOf, pretendCard, printedOver, readThrough, scrollThrough, sizes, smallTargets, stayHere, stopsOf, tabThrough, test, watch,
 } from "./site";
 
 const words = {
@@ -181,7 +181,7 @@ test("the home page lists the seven courses with their certificates", async ({ p
   await expect(courses.getByRole("heading", { name: "Courses" })).toBeVisible();
   // the latest three are there to be read, the others for whoever asks
   await expect(courses.getByRole("listitem").filter({ visible: true })).toHaveCount(3);
-  await courses.getByText("4 more").click();
+  await courses.getByText("4 more courses").click();
   await expect(courses.getByRole("listitem").filter({ visible: true })).toHaveCount(7);
   for (const [title, href] of [
     ["AI Agents and Agentic AI Architecture in Python", "https://coursera.org/share/c0c916d553fe7e6a7fcb97218fba584d"],
@@ -300,7 +300,7 @@ for (const [width, height, what] of [
 test("the whole list of work is there in a low window too", async ({ page }) => {
   await openUnlit(page, "/");
   const last = page.locator(".workList li").last(), bar = page.locator(".route");
-  for (const [width, height] of [[640, 360], [667, 375], [844, 390], [360, 520], [1097, 490], [1280, 540], [1280, 600]]) {
+  for (const [width, height] of [[640, 360], [667, 375], [844, 390], [360, 520], [360, 560], [1097, 490], [1280, 540], [1280, 600]]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => scrollTo(0, document.getElementById("work")!.getBoundingClientRect().top + scrollY));
     const end = async () => { const [list, below] = [await last.boundingBox(), await bar.boundingBox()]; return below!.y - list!.y - list!.height; };
@@ -423,10 +423,46 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("the film's controls work from the keyboard and remember the pause", async ({ page }) => {
+test("every chapter in the list at the foot leads to its own place", async ({ page }) => {
+  for (const path of ["/", ...casePages]) {
+    await openUnlit(page, path);
+    // at the top of a page the list is still out of sight
+    const links = page.locator(".route ol a");
+    await expect(links.nth(5)).toBeAttached();
+    const lost = await links.evaluateAll((all) => all.filter((a) => !document.getElementById(new URL((a as HTMLAnchorElement).href).hash.slice(1))).map((a) => a.textContent));
+    expect(lost, `on ${path}`).toEqual([]);
+    await page.unrouteAll();
+  }
+});
+
+test("nothing on the picture looks like a video player", async ({ page }) => {
+  // everything that lies on the picture is outside <main>. In it there is a real recording of DVIndex, and a button that plays that
+  const buttons = page.getByRole("button", { name: /play|pause|stop|move|sound|mute/i }).and(page.locator("button:not(main *)"));
+  for (const path of ["/", casePages[0]]) {
+    await openUnlit(page, path);
+    for (const size of [sizes[1], sizes[3]]) {
+      await page.setViewportSize(size);
+      await expect(buttons, `${path} at ${size.width} px`).toHaveText(["Pause the picture"]);
+      await expect(buttons, `${path} at ${size.width} px, for nobody to see`).not.toBeInViewport();
+      await expect(page.getByRole("slider", { name: "Move the moon" })).toHaveCount(size.width < 760 ? 0 : 1);
+    }
+  }
+});
+
+test("the keyboard pauses the film and moves the moon, and the pause is kept", async ({ page }) => {
   await openUnlit(page, "/");
-  const controls = page.getByRole("group", { name: "Picture and sound" });
-  const moon = controls.getByRole("slider", { name: "Move the moon" });
+  // the second thing it gets to, right after the way past the menu
+  const pause = pauseOf(page);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(pause).toBeFocused();
+  await expect(pause, "it shows for whoever got to it").toBeInViewport({ ratio: 1 });
+  await expect(pause).toHaveText("Pause the picture");
+  await page.keyboard.press("Space");
+  await expect(pause).toHaveText("Let the picture move");
+
+  const moon = page.getByRole("slider", { name: "Move the moon" });
   await moon.focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
   await expect(moon).toHaveValue("3");
@@ -435,22 +471,10 @@ test("the film's controls work from the keyboard and remember the pause", async 
   await page.keyboard.press("End");
   await expect(moon).toHaveValue("100");
 
-  const pause = controls.getByRole("button", { name: "Pause the picture" }), sound = controls.getByRole("button", { name: "Play the sound" });
-  await expect(pause).toHaveAttribute("aria-pressed", "false");
-  await expect(sound, "nothing makes a sound before somebody asks for it").toHaveAttribute("aria-pressed", "false");
-  await sound.focus();
-  await page.keyboard.press("Enter");
-  await expect(sound).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("Enter");
-  await expect(sound).toHaveAttribute("aria-pressed", "false");
-  await pause.focus();
-  await page.keyboard.press("Space");
-  await expect(pause).toHaveAttribute("aria-pressed", "true");
-
   await page.goto(`${casePages[0]}?film=on`);
-  await expect(pause, "still paused on another page").toHaveAttribute("aria-pressed", "true");
+  await expect(pause, "still paused on another page").toHaveText("Let the picture move");
   await pause.press("Space");
-  await expect(pause).toHaveAttribute("aria-pressed", "false");
+  await expect(pause).toHaveText("Pause the picture");
 });
 
 // ---- whoever cannot or does not want to see the film ---------------------------------------------------------------
@@ -476,7 +500,17 @@ test.describe("with reduced motion", () => {
     expect(world.filter((path) => !path.startsWith("/world/stills/"))).toEqual([]);
   });
 
-  test("a button plays the film, and the choice is kept", async ({ page }) => {
+  test("whoever takes their time still has the choice", async ({ page }) => {
+    await page.clock.install();
+    await page.goto("/");
+    await filmIs(page, "ask");
+    // a film that never comes makes way for the stills. Nobody has asked for one here, so there is nothing to give up
+    await page.clock.runFor(20_000);
+    await filmIs(page, "ask");
+    await expect(page.getByRole("button", { name: "Play the moving version" })).toBeInViewport({ ratio: 1 });
+  });
+
+  test("a button plays the film and stops it again, and the choice is kept", async ({ page }) => {
     await pretendCard(page);
     await page.route(/\/world\/[^/]+\.(png|webp|bin)$/, () => undefined);
     await page.goto("/");
@@ -491,9 +525,25 @@ test.describe("with reduced motion", () => {
     await play.click();
     await filmIs(page, "on");
     await expect(play).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Pause the picture" })).toBeVisible();
+    // whoever is better off without motion can always see how to stop it
+    const stop = page.getByRole("button", { name: "Stop the motion" }), way = page.getByRole("navigation", { name: "Chapters" });
+    await expect(stop, "the keyboard is still at the same button").toBeFocused();
+    await page.goto("/#credit");
+    await expect(way.locator("[aria-current]")).toHaveText("Credit Risk Explorer");
+    for (const size of [sizes[0], sizes[1], sizes[3]]) {
+      await page.setViewportSize(size);
+      await expect(stop).toBeInViewport({ ratio: 1 });
+      await expect.poll(async () => {
+        const [left, right] = [await way.boundingBox(), await stop.boundingBox()];
+        return left && right ? right.x - left.x - left.width : -1;
+      }, `the two buttons at the foot lie side by side at ${size.width} px`).toBeGreaterThan(4);
+    }
+    await stop.click();
+    await filmIs(page, "ask");
+    await expect(play).toBeFocused();
+    await expect(page.locator("#credit .still"), "the same place, now as a still").toBeInViewport();
     await page.goto(casePages[0]);
-    await filmIs(page, "on");
+    await filmIs(page, "ask");
   });
 });
 
@@ -509,7 +559,7 @@ test("without WebGL the stills take over", async ({ playwright, launchOptions, b
       expect(await page.evaluate(() => document.createElement("canvas").getContext("webgl2"))).toBeNull();
       await expect(page.locator(".still img").first()).toBeVisible();
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(page.getByRole("group", { name: "Picture and sound" })).toHaveCount(0);
+      await expect(pauseOf(page)).toHaveCount(0);
     }
     expect(problems).toEqual([]);
   } finally {

@@ -11,7 +11,7 @@ import type { Quality } from "./quality";
 import { Ridge } from "./ridge";
 import { Sky } from "./sky";
 import { Terrain } from "./terrain";
-import { STEP, type Trail } from "./trail";
+import { type Trail } from "./trail";
 import { clamp01, lerp, mix3, mixAir, mixPose, NIGHT, smooth, type Air, type Entrance, type Frame, type Lamp, type Pose, type Stage, type StageContext, type StageId, type Steps, type V3 } from "./types";
 import { Walker } from "./walker";
 
@@ -137,7 +137,6 @@ export class World {
   private seenLamp = new THREE.Vector4();
   private seenWalker = new THREE.Vector4();
   private lastPosts: Posts = NONE;
-  private felt = { wind: 1.5, step: 0, place: "name" as StageId };
   /** How far the visitor can swing the moon here. Close to nothing where there is no moon to see. */
   swing = 1;
 
@@ -509,7 +508,7 @@ export class World {
     this.time += step;
     const { aspect } = this.camera, least = Math.min(aspect, this.shape.least);
     this.hand.live = this.hand.down || this.touched ? 1 : Math.max(0, this.hand.live - step * 0.9);
-    const frame: Frame = { time: this.time, dt: step, aspect, least, portrait: aspect < 0.8, still, hand: { ray: this.ray.ray, live: this.hand.live }, pass: 0 };
+    const frame: Frame = { time: this.time, dt: step, aspect, least, view: this.size.view, portrait: aspect < 0.8, still, hand: { ray: this.ray.ray, live: this.hand.live }, pass: 0 };
     this.shared.uTime.value = this.time;
     let now = this.direct(frame, lapse);
     if (!now) return false;
@@ -661,7 +660,6 @@ export class World {
     this.whole = keep;
 
     const { wind } = air;
-    if (!keep) this.felt = { wind, step: held && !steps?.stand ? Math.floor((steps?.s ?? 0) / STEP) : 0, place: id };
     if (this.grains) this.grains.points.visible = !bare;
     if (this.grains && !bare) {
       const u = this.grains.sim.uniforms, extra = stage.grains?.(t, during);
@@ -723,7 +721,7 @@ export class World {
   /** Screen position (0..1 from the top left) of every label the current stages own. */
   labels(out: (id: string, x: number, y: number, on: number) => void) {
     const { a, ta, b, tb = 0, mix = 0 } = this.cue, { aspect } = this.camera, least = Math.min(aspect, this.shape.least);
-    const frame: Frame = { time: this.time, dt: 0, aspect, least, portrait: aspect < 0.8, still: false, pass: 0 };
+    const frame: Frame = { time: this.time, dt: 0, aspect, least, view: this.size.view, portrait: aspect < 0.8, still: false, pass: 0 };
     const each = (id: StageId, t: number, presence: number) => {
       const labels = this.stages.get(id)?.stage.labels?.(t, frame);
       if (!labels) return;
@@ -744,11 +742,6 @@ export class World {
     this.renderer.setRenderTarget(null);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     return performance.now();
-  }
-
-  /** What it would sound like out there: wind speed, and a count that goes up with every footstep. */
-  mood() {
-    return this.felt;
   }
 
   /** Tonight's real moon: phase angle in radians and which side is lit. */

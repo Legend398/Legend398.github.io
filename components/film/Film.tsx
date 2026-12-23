@@ -1,13 +1,19 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Chapter, Director } from "./director";
-import { mode, remember } from "./mode";
+import { mode, remember, type Mode } from "./mode";
 import { Route } from "./Route";
 
-/** The picture behind every page, and the three things you can do to it: move the moon, pause it, hear it. */
-export function Film() {
+/** Leaves the film for the stills. They are laid out differently, so it goes back to the same place. */
+function leave(next: Mode, where: HTMLElement | null) {
+  mode.set(next);
+  if (where && window.scrollY > 40) requestAnimationFrame(() => where.scrollIntoView());
+}
+
+/** The picture behind every page, the way through it, and a slider that moves the moon. Nothing on it looks like a video player. The menu goes in between, so that the keyboard gets to the pause first. */
+export function Film({ children }: { children: ReactNode }) {
   const playing = useSyncExternalStore(mode.subscribe, mode.get, mode.server);
   const path = usePathname();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -15,9 +21,7 @@ export function Film() {
   const probe = useRef<HTMLDivElement>(null);
   const moon = useRef<HTMLInputElement>(null);
   const director = useRef<Director | null>(null);
-  const sound = useRef<import("./sound").Sound | null>(null);
   const [paused, setPaused] = useState(false);
-  const [heard, setHeard] = useState(false);
   const line = useRef<HTMLElement>(null);
   const [chapters, setChapters] = useState<readonly Chapter[]>([]);
   const [here, setHere] = useState(0);
@@ -42,14 +46,12 @@ export function Film() {
         },
         here: setHere,
         giveUp(why, where) {
-          mode.set("none");
-          // the stills are laid out differently, so go back to the same place
-          if (where && window.scrollY > 40) requestAnimationFrame(() => where.scrollIntoView());
+          leave("none", where);
           canvas.current?.setAttribute("data-stopped", why);
         },
       });
       director.current = open;
-      if (remember.get("film-paused") === "yes") {
+      if (remember.get("paused") === "yes") {
         open.pause(true);
         setPaused(true);
       }
@@ -58,10 +60,15 @@ export function Film() {
     // words first, then the heavy part
     const idle = window.requestIdleCallback?.(() => void begin(), { timeout: 600 });
     const timer = idle === undefined ? window.setTimeout(() => void begin(), 60) : undefined;
+    // the same net as in CHOOSE, for whoever starts the film later
+    const net = window.setTimeout(() => {
+      if (!document.documentElement.dataset.told) mode.set("none");
+    }, 9000);
     return () => {
       cancelled = true;
       if (idle !== undefined) window.cancelIdleCallback(idle);
       window.clearTimeout(timer);
+      window.clearTimeout(net);
       open?.close();
       director.current = null;
     };
@@ -74,24 +81,26 @@ export function Film() {
   const pause = () => {
     const next = !paused;
     setPaused(next);
-    remember.set("film-paused", next ? "yes" : "no");
+    remember.set("paused", next ? "yes" : "no");
     director.current?.pause(next);
-    sound.current?.hold(next);
   };
-
-  const listen = async () => {
-    if (!sound.current) {
-      const { Sound } = await import("./sound");
-      sound.current = new Sound();
-    }
-    const next = !heard;
-    setHeard(next);
-    sound.current.play(next && !paused);
-    if (director.current) director.current.onMood = next ? (mood) => sound.current?.follow(mood) : null;
+  // less motion is switched on, and they started the film themselves. So they can stop it again in the same place
+  const asked = playing === "on" && remember.get("film") === "play";
+  const change = () => {
+    remember.set("film", asked ? "stills" : "play");
+    if (asked) leave("ask", document.getElementById(chapters[here]?.id ?? ""));
+    else mode.set("on");
   };
 
   return (
     <>
+      {/* out of sight until the keyboard or a screen reader gets to it */}
+      {playing === "on" ? (
+        <button className="skipLink" type="button" onClick={pause}>
+          {paused ? "Let the picture move" : "Pause the picture"}
+        </button>
+      ) : null}
+      {children}
       <div className="film" ref={layer} aria-hidden="true">
         <canvas ref={canvas} />
       </div>
@@ -102,35 +111,18 @@ export function Film() {
         </p>
       ) : null}
       {playing === "on" && chapters.length > 2 ? <Route line={line} chapters={chapters} here={Math.min(here, chapters.length - 1)} under={path === "/" ? undefined : chapters[0].name} /> : null}
-      {playing === "on" ? (
-        <div className="controls" role="group" aria-label="Picture and sound" data-solid>
+      {playing === "ask" || asked ? (
+        <div className="controls" data-solid>
+          <button type="button" onClick={change}>
+            {asked ? "Stop the motion" : "Play the moving version"}
+          </button>
+        </div>
+      ) : playing === "on" ? (
+        <div className="controls" data-solid>
           <label>
             <span>Move the moon</span>
             <input ref={moon} type="range" min={-100} max={100} step={1} defaultValue={0} onInput={(e) => director.current?.aim(Number(e.currentTarget.value) / 100)} />
           </label>
-          <button type="button" onClick={pause} aria-pressed={paused} aria-label="Pause the picture" title={paused ? "Play" : "Pause"}>
-            <svg viewBox="0 0 20 20" aria-hidden="true">{paused ? <path d="M6 4.2v11.6L15.6 10z" /> : <path d="M5.6 4.4h3v11.2h-3zM11.4 4.4h3v11.2h-3z" />}</svg>
-          </button>
-          <button type="button" onClick={() => void listen()} aria-pressed={heard} aria-label="Play the sound" title={heard ? "Sound off" : "Sound on"}>
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M3 7.8h2.9L10 4.4v11.2l-4.1-3.4H3z" />
-              {heard ? <path className="stroke" d="M12.6 7.4a3.6 3.6 0 0 1 0 5.2M14.8 5.2a6.8 6.8 0 0 1 0 9.6" /> : <path className="stroke" d="m13 8 4 4m0-4-4 4" />}
-            </svg>
-          </button>
-        </div>
-      ) : null}
-      {playing === "ask" ? (
-        <div className="controls" data-solid>
-          <button
-            className="controlsPlay"
-            type="button"
-            onClick={() => {
-              remember.set("film", "play");
-              mode.set("on");
-            }}
-          >
-            Play the moving version
-          </button>
         </div>
       ) : null}
     </>

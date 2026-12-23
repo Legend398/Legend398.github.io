@@ -143,9 +143,6 @@ export class Director {
   private at = { x: 0, y: 0 };
   private off = new AbortController();
   private observer: ResizeObserver;
-  /** For sound: how hard it blows, and the walker's stride. */
-  readonly mood = { wind: 1, step: 0 };
-  onMood: ((mood: Director["mood"]) => void) | null = null;
 
   constructor(private parts: DirectorParts) {
     const { canvas } = parts, { signal } = this.off, passive = { signal, passive: true } as const;
@@ -271,7 +268,7 @@ export class Director {
   scan() {
     this.words = [...document.querySelectorAll<HTMLElement>("[data-words]")].map((el) => ({
       el,
-      kind: (el.dataset.words || "words") as Words["kind"],
+      kind: el.dataset.words as Words["kind"],
       stage: el.closest<HTMLElement>("[data-stage]"),
       from: Number(el.dataset.from ?? 0),
       to: Number(el.dataset.to ?? 1),
@@ -635,9 +632,11 @@ export class Director {
     this.mark(root, "told", "1");
     this.mark(root, "ground", day ? "day" : "night");
     this.mark(root, "top", cue.shot.id === "name" && act === 0 && way < GONE ? "1" : "");
-    if (this.mark(root, "part", main.el.dataset.part ?? "")) {
+    // the list of work is still in the first place, and is what "Work" in the menu leads to
+    const part = main.el.dataset.part ?? acts[act].el.id;
+    if (this.mark(root, "part", part)) {
       for (const a of document.querySelectorAll<HTMLElement>("[data-nav]")) {
-        if (a.dataset.nav === main.el.dataset.part) a.setAttribute("aria-current", "true");
+        if (a.dataset.nav === part) a.setAttribute("aria-current", "true");
         else a.removeAttribute("aria-current");
       }
     }
@@ -649,8 +648,8 @@ export class Director {
     const { width, menu, timeline: { screen } } = this, top = Math.max(ink.y - moved, over ? menu : 0), bottom = Math.min(ink.y + ink.h - moved, over ? screen - 72 : screen);
     const side: Side = kind === "caption" ? "below" : wide ? ((top + bottom) / 2 < screen * 0.5 ? "above" : "below") : ink.x + ink.w / 2 < width / 2 ? "left" : "right";
     const now: Ground = { x: ink.x, y: top, w: ink.w, h: Math.max(1, bottom - top), day };
-    // most words can have a side of the picture to themselves. These share it with something that has to stay clear
-    const close = CLOSE[kind === "title" && wide ? "opening" : kind === "list" && !wide ? "words" : kind];
+    // most words can have a side of the picture to themselves. These share it with something that has to stay clear, and on a phone so do all of them
+    const close = CLOSE[wide ? (kind === "title" ? "opening" : kind === "words" ? "list" : kind) : kind === "list" ? "words" : kind];
     if (close) Object.assign(now, { soft: [wide ? 1 : close[0], close[1]], blur: close[2], shade: close[3] });
     // behind a real screen everything steps back a little
     if (kind === "screen") grounds.set("whole", { x: 0, y: 0, w: width, h: screen, strength: 0.5, blur: 0.9, shade: 1 });
@@ -704,10 +703,6 @@ export class Director {
       if (seen.has(id) || el.style.opacity === "0") continue;
       el.style.opacity = "0";
       el.style.pointerEvents = "";
-    }
-    if (this.onMood) {
-      Object.assign(this.mood, world.mood());
-      this.onMood(this.mood);
     }
   }
 

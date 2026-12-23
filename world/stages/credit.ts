@@ -646,11 +646,14 @@ export function createCreditStage(): Stage {
   ];
   /** An upright picture stays behind them, a little above. Counted from where they are, evened out so that the camera does not take steps. */
   const near = (pos: V3, look: V3, fov: number, shift: readonly [number, number]) => cam(pos, look, fov, shift);
-  const UPRIGHT: readonly (readonly [number, Cam])[] = [
-    [0.03, near([1.3, 3.1, 7.4], [0.2, 0.9, -8], 54, [0, -0.26])],
+  // on a phone the introduction stands above them, and 573 pixels from the top the picture is clear again
+  const under = (view: number) => [0.42, Math.max(-0.56, Math.min(-0.26, 1.063 - (2 * 573) / view))] as const;
+  const upright = (view: number): readonly (readonly [number, Cam])[] => [
+    [0.03, near([1.3, 3.4, 9.8], [0.2, 0.9, -8], 54, under(view))],
+    [0.165, near([1.0, 3.35, 9.4], [0.15, 0.9, -8], 54, under(view))],
     // far enough back for the lanterns on both sides of them, and what each one is called
-    [0.17, near([0.12, 2.9, 7.6], [0.05, 1.5, -8], 56, [0, -0.09])],
-    [0.3, near([0.12, 2.9, 7.6], [0.05, 1.5, -8], 56, [0, -0.09])],
+    [0.265, near([0.12, 2.9, 7.6], [0.05, 1.5, -8], 56, [0, -0.09])],
+    [0.31, near([0.12, 2.9, 7.6], [0.05, 1.5, -8], 56, [0, -0.09])],
     [0.42, near([1.0, 2.9, 7.5], [0.1, 1.5, -8], 56, [0, -0.09])],
     [0.58, near([1.1, 2.8, 7.4], [0.1, 1.6, -8], 56, [0, -0.09])],
     [0.612, near([1.2, 3.0, 3.9], [0.1, 0.2, -3.2], 58, [0, -0.02])],
@@ -660,7 +663,7 @@ export function createCreditStage(): Stage {
     [1, near([1.4, 2.3, 7.0], [0.2, 2.3, -8], 76, [0, 0.27])],
   ];
   const follow = (c: Cam, t: number): Cam => { const a = who(t - 0.02), b = who(t), d = who(t + 0.02); return c.map((v, i) => (i < 3 ? v + (a[i] + b[i] + d[i]) / 3 : v)); };
-  const home = (t: number, { portrait, aspect }: Frame) => pose(portrait ? follow(glide(UPRIGHT, t), t) : glide(FILM, t), aspect);
+  const home = (t: number, { portrait, aspect, view }: Frame) => pose(portrait ? follow(glide(upright(view), t), t) : glide(FILM, t), aspect);
   let eye: V3 = [0, 0, 0], reading = -1;
 
   let storehouse: Props, store: Props, bridgeProps: Props, lamps: Props, flag: Props, halves: Props, chips: Props, puffs: Puffs, glows: Glows;
@@ -759,9 +762,9 @@ export function createCreditStage(): Stage {
       add(floats, puffs.mesh);
       add(floats, glows.mesh);
     },
-    labels(t) {
-      // every lantern is one of the eight details. The next one says which it is, until they are halfway to the one after it
-      const half = (i: number) => (i < 0 ? 0.2 : i > 6 ? 0.62 : (taken(i) + taken(i + 1)) / 2);
+    labels(t, { portrait }) {
+      // every lantern is one of the eight details. The next one says which it is, until they are halfway to the one after it. On a phone the last one goes before they walk in front of it
+      const half = (i: number) => (i < 0 ? 0.2 : i > 6 ? (portrait ? 0.594 : 0.62) : (taken(i) + taken(i + 1)) / 2);
       return Object.fromEntries(LAMPS.map((share, i) => {
         const z = deep(share), s = i % 2 ? -1 : 1, [x, y] = swing(z, s * WIDE);
         return [`${i}`, { at: [x + s * (WIDE + 0.05), y + rail(share) + 0.1, z] as V3, on: smooth(half(i - 1), half(i - 1) + 0.006, t) * (1 - smooth(half(i) - 0.006, half(i), t)) }];

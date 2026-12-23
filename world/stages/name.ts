@@ -21,6 +21,9 @@ const boxFor = ({ portrait, least }: Set): Box => (portrait ? [0, -2 - 2.6 * squ
 /** Where the dot of the i belongs. */
 export const DOT = (box: Box) => [box[0] + (I.u - 0.5) * box[2], box[1] + (I.v - 0.5) * box[3]] as const;
 
+/** Where the picture is clear again below the list of work on a phone, in pixels from the top. */
+const LISTED = 592;
+
 /** The name from the front: how far away, how high above the snow and how far down the camera looks, in degrees. */
 export const facing = (away: number, above: number, down: number, fov: number): Pose => {
   const a = (above * Math.PI) / 180, b = (down * Math.PI) / 180, y = away * Math.sin(a), z = away * Math.cos(a);
@@ -82,14 +85,14 @@ export function createNameStage(): Stage {
       return { s: walked(t), from: 0, raise: 0.55 * smooth(0.28, 0.44, t) * (1 - smooth(0.5, 0.64, t)), glow: lerp(portrait ? 0.42 : 0.72, 0.07, near), power: lerp(1.25, 1, near), reach: lerp(5, 3.4, near) };
     },
     pose(t, frame) {
-      const { portrait } = frame, at = fit(frame).at(walked(t)), [dx, dz] = DOT(box), high = first(frame);
-      // down over the letters, until the light turns out to be a person
-      const over: Pose = { pos: [dx + (portrait ? 0.6 : 3.4), 6.4, dz + 14.5], look: [dx + (portrait ? 0 : 1.6), 1.9, dz - 3], fov: 42 };
-      // on an upright screen the list of work takes two thirds of the height, and all of the walker stands below it
-      const away = portrait ? 12.6 : 6.4;
+      const { portrait, view } = frame, at = fit(frame).at(walked(t)), [dx, dz] = DOT(box), high = first(frame);
+      // down over the letters, until the light turns out to be a person. On an upright screen they are low in the picture by the time there are words above them
+      const over: Pose = { pos: [dx + (portrait ? 0.6 : 3.4), 6.4, dz + 14.5], look: [dx + (portrait ? 0 : 1.6), 1.9, dz - 3], fov: 42, shift: portrait ? [0.14, -0.42] : [0, 0] };
+      // on an upright screen the list of work takes most of the height. All of the walker stands below it, on the right, where there is nothing in front of them. On the lowest ones at least their lamp is still in the picture
+      const away = portrait ? 12.6 : 6.4, low = Math.max(48 / view - 0.811, Math.min(-0.4, 1.054 - (2 * LISTED) / view));
       const behind: Pose = {
         pos: [at.x - at.fx * away + (portrait ? 0.2 : 0.9), portrait ? 3.4 : 2.35, at.z - at.fz * away + 0.3], look: [at.x + at.fx * 4 + (portrait ? 0 : 0.4), 1.5, at.z + at.fz * 4], fov: 40,
-        shift: portrait ? [0, -0.4] : [0.40, -0.10], focus: [away + 0.2, portrait ? 7 : 4.5, 0.3],
+        shift: portrait ? [0.3, low] : [0.40, -0.10], focus: [away + 0.2, portrait ? 7 : 4.5, 0.3],
       };
       return path([[0.03, high], [0.36, over], [0.66, behind], [1, behind]], t);
     },

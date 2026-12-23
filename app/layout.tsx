@@ -60,8 +60,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <a className="skipLink" href="#main-content">
           Skip to main content
         </a>
-        <SiteHeader />
-        <Film />
+        <Film>
+          <SiteHeader />
+        </Film>
         <HashHistory />
         {children}
       </body>

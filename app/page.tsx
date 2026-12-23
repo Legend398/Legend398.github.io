@@ -141,7 +141,7 @@ export default function HomePage() {
           <Names of={project} />
           <Act {...beside(project)} />
           <Pinned>
-            <div className="words" data-words data-to={PACE[project.stage]!.away}>
+            <div className="words" data-words="words" data-to={PACE[project.stage]!.away}>
               <h2 id={`${project.stage}-title`}>{project.claim}</h2>
               <p>{project.pitch ?? project.summary}</p>
               <p className="about">
@@ -200,7 +200,7 @@ export default function HomePage() {
             <h3>Courses</h3>
             <Courses list={certificates.slice(0, SHOWN)} />
             <details>
-              <summary>{certificates.length - SHOWN} more</summary>
+              <summary>{certificates.length - SHOWN} more courses</summary>
               <Courses list={certificates.slice(SHOWN)} />
             </details>
           </div>
@@ -217,7 +217,7 @@ export default function HomePage() {
 
       <section className="scene sceneDawn" data-stage="dawn" data-part="contact" aria-labelledby="contact-title">
         <Still id="dawn" />
-        <Act chapter="Map" {...ACTS.above} />
+        <Act id="map" chapter="Map" {...ACTS.above} />
         <Act id="contact" chapter="Contact" {...ACTS.contact} />
         <Pinned>
           {/* the places of the night, seen from above */}

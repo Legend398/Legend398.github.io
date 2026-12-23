@@ -83,7 +83,9 @@ One family, Anek Latin, in one variable file (`app/fonts/anek-latin.woff2`): wei
 - **Check it playing and swiped through fast, not only paused.** A paused picture puts every snow grain and every breath of smoke where it would have got to by then. Only the running film shows what is still on its way: no grain in front of the photograph, no gaps in the smoke of a train that somebody sends round in one flick.
 - **Words stay where they are.** They come up one line after another and leave all together. They never slide past, fly, bounce or type themselves. Only words that need more than one screen move, and they fade out before they reach the menu.
 - **On the page** only opacity, colour and small transforms change, in 140 to 500 ms, with `--ease`.
-- **Pause stops everything.** Two pictures taken one after the other are then the same. The choice is kept from page to page. Sound is off until somebody asks for it.
+- **Nothing on the picture looks like a video player.** No play, pause or sound buttons: they make a journey look like a clip with a bar on it. Pausing is still there for everybody who gets around with the keyboard or a screen reader: it is the second thing they get to, and nobody else sees it. Whoever has less motion switched on gets the stills, and if they start the film themselves, a plain button that stops it again. There is no sound, no glowing dot and no filled triangle either.
+- **Pause stops everything.** Two pictures taken one after the other are then the same. The choice is kept from page to page.
+- **A phone's toolbars take height away.** The picture is as high as the screen without them, and composed for the part above them. So look at every place with a small viewport that is lower than the large one, and see that nobody's head is behind the words that stand above them.
 
 ## Writing in the world
 

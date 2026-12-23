@@ -8,7 +8,7 @@ export default function NotFound() {
       <Still id="lost" opens />
       <Act keys={[[0, 0]]} />
       <Pinned>
-        <div className="words" data-words>
+        <div className="words" data-words="words">
           {/* the storm writes the number, for everyone who can see it */}
           <h1>
             <span className="srOnly">404. </span>This path isn’t on the map.

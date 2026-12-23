@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { about, contact, projects } from "../lib/portfolio";
-import { casePages, expect, expectShown, filmIs, finger, stopsOf, tabThrough, test } from "./site";
+import { casePages, expect, expectShown, filmIs, finger, pressPause, stopsOf, tabThrough, test } from "./site";
 
 /*
  * The film itself. These tests draw it in software, where a frame takes a third of a second. So they are few, their
@@ -72,20 +72,20 @@ for (const [device, options] of [
       await expect(page.locator("html"), "it ends in daylight").toHaveAttribute("data-ground", "day", patient);
 
       // paused in the middle of a scene it stays as it is, and the page goes on from there. Whoever comes back to a scene finds it at its end, so go to it from the beginning
-      const [, , , story] = await stopsOf(page), pause = page.getByRole("button", { name: "Pause the picture" });
+      const [, , , story] = await stopsOf(page);
       await page.evaluate(() => window.scrollTo(0, 0));
       await expectShown(page.getByRole("heading", { level: 1 }), patient.timeout);
       await page.evaluate((y) => window.scrollTo(0, y), story);
       await expectShown(page.getByText(projects[0].captions![0].text), patient.timeout);
-      await pause.click();
+      await pressPause(page);
       await still(page);
       await expectShown(page.getByText(projects[0].captions![0].text), patient.timeout);
       expect(await page.evaluate(() => scrollY), "the page is where the film is").toBeGreaterThan(story);
-      await pause.click();
+      await pressPause(page);
       await expect.poll(() => page.evaluate(() => Math.round(scrollY)), { message: "it plays on at its own stop", ...patient }).toBe(story);
 
       // paused, nothing moves by itself. The page and the moon still move the picture
-      await pause.click();
+      await pressPause(page);
       await page.evaluate(() => window.scrollTo(0, 0));
       await expectShown(page.getByRole("heading", { level: 1 }), patient.timeout);
       const start = await still(page);
@@ -98,7 +98,7 @@ for (const [device, options] of [
     });
 
     test("the film begins with the picture that was there before it", async ({ page }) => {
-      await page.addInitScript(() => sessionStorage.setItem("film-paused", "yes"));
+      await page.addInitScript(() => sessionStorage.setItem("paused", "yes"));
       let send = () => {};
       const sent = new Promise<void>((resolve) => (send = resolve));
       await page.route(/\/world\/[^/]+\.(png|webp|bin)$/, (route) => sent.then(() => route.continue()));
@@ -120,7 +120,7 @@ for (const [device, options] of [
 
     test("whoever goes through it with Tab always sees where they are", async ({ page }) => {
       // a paused film draws a new picture only where the page moves
-      await page.addInitScript(() => sessionStorage.setItem("film-paused", "yes"));
+      await page.addInitScript(() => sessionStorage.setItem("paused", "yes"));
       for (const path of ["/", casePages[1]]) {
         await page.goto(`${path}?film=on`);
         await live(page);
@@ -201,7 +201,7 @@ test.describe("all the way through", () => {
       await page.waitForTimeout(700);
     }
     await partIs(page, "contact");
-    await page.getByRole("button", { name: "Pause the picture" }).click();
+    await pressPause(page);
     for (const [i, y] of stops.slice(0, -1).entries()) {
       const parts = Math.max(3, Math.ceil(long[i]));
       for (let part = 0; part < parts; part++) {

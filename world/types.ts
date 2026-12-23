@@ -97,6 +97,8 @@ export type Frame = {
   aspect: number;
   /** The narrowest screen on which the opening looks the way it does on this one, width by height. */
   least: number;
+  /** How many pixels of the page can be seen from top to bottom, with all of a phone's toolbars in the way. */
+  view: number;
   portrait: boolean;
   still: boolean;
   /** Where the visitor points, as a ray into the world, and how lively they are, 0 to 1. */

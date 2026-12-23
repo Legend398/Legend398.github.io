@@ -16,7 +16,7 @@ It is told as one film. The page opens on a snowfield at night with a name in th
 
 | `data-film` | When | What there is |
 |---|---|---|
-| `on` | the usual case | the film, a control that moves the moon (on a phone a finger does that), a pause and a sound button |
+| `on` | the usual case | the film, and on a large screen a control that moves the moon (on a phone a finger does that). A pause button is there for the keyboard and for screen readers, and only shows once somebody gets to it. Whoever came here from `ask` also sees a button that stops the film again |
 | `ask` | reduced motion or a data saver is switched on | one still for every place, and a button that plays the film |
 | `none` | no WebGL 2, no graphics card, too slow, or the world could not be fetched | the stills |
 | not set | JavaScript is off | the stills |

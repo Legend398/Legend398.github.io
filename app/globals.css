@@ -134,8 +134,11 @@ a {
   left: 0.75rem;
   padding: 0.75rem 1.125rem;
   background: var(--moon);
+  border: 0;
   color: var(--ink);
+  font: inherit;
   font-weight: 600;
+  cursor: pointer;
   transform: translateY(-200%);
 }
 
@@ -308,13 +311,12 @@ html:not([data-film="on"]) .places {
   bottom: max(1.25rem, env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
-  padding: 0 0.25rem 0 1.25rem;
   background: rgb(5 10 20 / 0.84);
   color: var(--moon);
   border-radius: 999px;
   font-size: 1rem;
   font-weight: 550;
-  transition: opacity 350ms var(--ease);
+  transition: opacity 350ms var(--ease), visibility 350ms;
 }
 
 .controls label {
@@ -322,20 +324,18 @@ html:not([data-film="on"]) .places {
   align-items: center;
   gap: 0.875rem;
   min-height: 2.75rem;
-  padding-right: 0.625rem;
+  padding: 0 1.25rem;
 }
 
 .controls button {
-  display: grid;
-  place-items: center;
-  min-width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
   border: 0;
   border-radius: 999px;
   background: none;
   color: inherit;
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
   transition: transform 140ms var(--ease);
 }
@@ -344,28 +344,10 @@ html:not([data-film="on"]) .places {
   transform: scale(0.94);
 }
 
-.controls svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  fill: currentColor;
-}
-
-.controls .stroke {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-width: 1.5;
-}
-
 @media (hover: hover) {
   .controls button:hover {
     color: var(--lamp);
   }
-}
-
-.controls .controlsPlay {
-  padding: 0 1rem 0 0;
-  white-space: nowrap;
 }
 
 .controls input {
@@ -921,6 +903,21 @@ html:not([data-film="on"]) {
   text-wrap: pretty;
 }
 
+/* a narrow phone, or a tablet with the list beside the walker: every name still has one line */
+@media (max-width: 389px), (min-width: 760px) and (max-width: 959px) {
+  .workList .small a {
+    column-gap: 0.5rem;
+  }
+
+  .workList .small strong {
+    font-size: 1rem;
+  }
+
+  .workList .small em {
+    font-size: 0.875rem;
+  }
+}
+
 @media (hover: hover) {
   .workList a:hover strong {
     text-decoration-color: var(--lamp);
@@ -1018,7 +1015,8 @@ html:not([data-film="on"]) {
   }
 }
 
-.productShot figcaption {
+.productShot figcaption,
+.proof figcaption {
   margin-top: 0.75rem;
   font-size: 1rem;
   line-height: 1.45;
@@ -1079,11 +1077,36 @@ html:not([data-film="on"]) {
   line-height: 1.45;
 }
 
+/* a line like every other link, with the arrow of the way through. The browser's own mark looks like a play button */
 .wall summary {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
   width: fit-content;
   margin-top: 0.25rem;
   padding: 0.5625rem 0;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  list-style: none;
   cursor: pointer;
+}
+
+.wall summary::-webkit-details-marker {
+  display: none;
+}
+
+.wall summary::after {
+  content: "";
+  flex: none;
+  width: 0.75rem;
+  height: 0.5rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.8 6 6l4.5-4.2' fill='none' stroke='%23f3f7fd' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform 200ms var(--ease);
+}
+
+.wall details[open] summary::after {
+  transform: scaleY(-1);
 }
 
 .sceneDawn {
@@ -1251,13 +1274,10 @@ html[data-film="on"] {
   }
 
   /* there is no moon to move */
-  &[data-ground="day"] .controls,
-  &[data-moon="none"] .controls {
-    padding-left: 0.25rem;
-
-    label {
-      display: none;
-    }
+  &[data-ground="day"] .controls:has(input),
+  &[data-moon="none"] .controls:has(input) {
+    opacity: 0;
+    visibility: hidden;
   }
 
   &[data-ground="day"] {
@@ -1419,7 +1439,7 @@ html[data-film="on"] {
 
   .sceneName .workList {
     --y: 14%;
-    width: min(38vw, 33rem);
+    width: clamp(min(42vw, 23rem), 38vw, 33rem);
     max-width: none;
   }
 
@@ -1594,7 +1614,7 @@ html[data-film="on"] {
     display: flex;
     align-items: center;
     gap: 0.625rem;
-    max-width: calc(100vw - 2 * var(--edge) - 6.75rem);
+    max-width: calc(100vw - 2 * var(--edge));
     min-height: 2.75rem;
     padding: 0 1rem;
     border: 0;
@@ -1606,14 +1626,9 @@ html[data-film="on"] {
     cursor: pointer;
   }
 
-  .route > button::before {
-    content: "";
-    flex: none;
-    width: 0.5625rem;
-    height: 0.5625rem;
-    border-radius: 50%;
-    background: var(--lamp);
-    box-shadow: 0 0 0.75rem 0.125rem rgb(255 190 105 / 0.6);
+  /* whoever started the film in spite of less motion has a button next to it that stops it again */
+  body:has(.controls > button) .route > button {
+    max-width: calc(100vw - 2 * var(--edge) - 10.5rem);
   }
 
   .route .where {
@@ -2293,12 +2308,8 @@ html[data-film="on"] {
 
 /* a finger moves the moon in the picture itself */
 @media (max-width: 759px), (max-height: 480px) {
-  .controls:has(.stroke) {
-    padding: 0 0.25rem;
-
-    label {
-      display: none;
-    }
+  .controls:has(input) {
+    display: none;
   }
 }
 
@@ -2375,6 +2386,16 @@ html[data-film="on"] {
     /* every name in one line */
     .workList .small em {
       display: none;
+    }
+  }
+
+  @media (max-height: 600px) and (max-width: 389px) {
+    .workList .small strong {
+      font-size: 1rem;
+    }
+
+    .workList .small em {
+      font-size: 0.875rem;
     }
   }
 

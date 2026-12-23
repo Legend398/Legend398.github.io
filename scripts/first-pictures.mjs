@@ -34,7 +34,7 @@ async function take({ name, screen: [width, height] }) {
     return route.fulfill({ body, contentType: TYPES[extname(file)] ?? "application/octet-stream" });
   });
   await context.addInitScript((tall) => {
-    sessionStorage.setItem("film-paused", "yes");
+    sessionStorage.setItem("paused", "yes");
     const get = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (kind, options) { return get.call(this, kind, { ...options, preserveDrawingBuffer: true }); };
     // as tall as it can get on a phone

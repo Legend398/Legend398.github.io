@@ -39,13 +39,11 @@ const WIDE: Place = {
   towers: [[-17, -27, 0.82, 0.5], [18, -31, 0.84, 0.25], [-36, -26, 0.9, 2.2], [34.5, -47, 0.95, 1.1], [-44, -56, 1, 0.4]],
   word: [0, 6.6, -38, 3.25], mist: [25, 15.5], names: [[-13.4, 1.5, -26.5], [3.7, 1.5, -30.5], 0.92], leap: [[-13.5, -11.5], [12, -7.5], 7.4, 0.5],
 };
-/** On a phone everything stands closer together, and the word hangs above the lamps instead of between them. */
+/** On a phone everything stands closer together, and the word hangs above the lamps instead of between them. The three others stand between the two that answer: nobody would ever see them wake otherwise, nor on the project's own page, where words take up half of the picture. */
 const TALL: Place = {
-  towers: [[-7.7, -25, 0.58, 0.5], [8, -29, 0.6, 0.25], [-26, -9, 0.8, 2.2], [2.7, -34, 0.42, 1.1], [-2.6, -40, 0.44, 0.4]],
+  towers: [[-7.7, -25, 0.58, 0.5], [8, -29, 0.6, 0.25], [-4.1, -19.5, 0.34, 2.2], [4.7, -24.5, 0.36, 1.1], [-0.7, -35, 0.4, 0.4]],
   word: [0, 12.4, -42, 3.1], mist: [16, 20], names: [[-6.3, 6.9, -25], [-1.4, 5.5, -28.5], 0.63], leap: [[-5.2, -22], [3.2, -0.8], 8.4, 0.45],
 };
-/** The same coast with the three others between the two that answer. On a phone nobody would ever see them wake otherwise, nor on the project's own page, where words take up half of the picture. */
-const NARROW: Place = { ...TALL, towers: [TALL.towers[0], TALL.towers[1], [-4.1, -19.5, 0.34, 2.2], [4.7, -24.5, 0.36, 1.1], [-0.7, -35, 0.4, 0.4]] };
 
 /** The rock a lighthouse stands on, and how high its lamp is above the rock: stone tower, iron tower, square tower. */
 const ROCK = 1.75, LAMP = [10.15, 10.35, 7.7] as const;
@@ -591,7 +589,7 @@ function tell(t: number, frame: Frame, p: Place, eye: V3, opening = 0): Now {
     s.awake[2 + i] = waken((t - hit) / 0.045);
     s.shaft[2 + i] = smooth(hit + 0.02, hit + 0.06, t) * 0.8;
     // each looks its own way, over the sea and not at us, and never quite keeps still
-    const [az, el] = (p === NARROW ? OUT_NARROW : OUT_WIDE)[i];
+    const [az, el] = (p === TALL ? OUT_TALL : OUT_WIDE)[i];
     s.aim[2 + i] = toward((az + 7 * Math.sin(frame.time * 0.11 + i * 2.1) - 46 * (1 - smooth(hit + 0.02, hit + 0.13, t))) * A, el * A);
   }
   // while the lines wait for their yes, the answer steps back a little
@@ -610,7 +608,7 @@ function tell(t: number, frame: Frame, p: Place, eye: V3, opening = 0): Now {
   return s;
 }
 /** Where the last three look, in degrees: which way, and how high. */
-const OUT_WIDE = [[-74, 9], [58, 10], [-22, 13]] as const, OUT_NARROW = [[-70, 14], [66, 16], [-12, 40]] as const;
+const OUT_WIDE = [[-74, 9], [58, 10], [-22, 13]] as const, OUT_TALL = [[-70, 14], [66, 16], [-12, 40]] as const;
 
 // ---- the camera ------------------------------------------------------------------------------------------------------
 
@@ -634,9 +632,7 @@ const SHOTS: readonly (readonly [number, Shot])[] = [
   [1.455, [0, 20, 1.5, 5, 0, 43, 0.06, 0.3]],
 ];
 const PHONE: readonly (readonly [number, Shot])[] = [
-  [0, [-33, 8.4, 1.8, 0, 0, 44, 0.06, -0.4]],
-  [0.1, [-28, 8.6, 1.9, 0, 0, 44, 0.05, -0.4]],
-  [0.24, [-1, 11.5, 5.0, 0.5, -5, 54, 0, 0.12]],
+  [0.255, [-1, 11.5, 5.0, 0.5, -5, 54, 0, 0.12]],
   [0.36, [0, 12, 5.2, 0.3, -4, 54, 0, 0.12]],
   [0.46, [0, 10.5, 2.9, 0.3, 1, 46, 0, 0.12]],
   [0.52, [0, 10.2, 2.7, 0.2, 1.5, 46, 0, 0.12]],
@@ -653,8 +649,15 @@ function framed([az0, far, high, side, tilt, fov, x, y]: Shot, t: number): Pose 
   const az = az0 * A, pos: V3 = [-Math.sin(az) * far + Math.cos(az) * side, high, boatAt(t) + Math.cos(az) * far + Math.sin(az) * side], d = toward(az, tilt * A);
   return { pos, look: [pos[0] + d[0] * 30, pos[1] + d[1] * 30, pos[2] + d[2] * 30], fov, shift: [x, y], focus: [Math.max(3, Math.abs(far)), lerp(2.8, 60, smooth(0.09, 0.2, t)), lerp(0.55, 0, smooth(0.09, 0.2, t))] };
 }
-function camera(t: number, portrait: boolean): Pose {
-  const shots = portrait ? PHONE : SHOTS;
+/** On a phone the introduction stands above the boat, and this many pixels from the top the picture is clear again. */
+const READ = 580;
+/** The lens is as high as their head. So with the horizon down there, and from far enough away, there is room for all of them and the boat. On a tablet it is beside the words. */
+function phone(view: number): typeof PHONE {
+  const low = Math.max(-0.66, Math.min(-0.4, 1 - (2 * READ) / view)), far = 5.7 / (1 + low), aside = lerp(0.12, 0.36, smooth(840, 1000, view));
+  return [[0, [-33, far, 1.8, 0, 0, 44, aside, low]], [0.165, [-20, far, 1.9, 0, 0, 44, aside, low]], ...PHONE];
+}
+function camera(t: number, { portrait, view }: Frame): Pose {
+  const shots = portrait ? phone(view) : SHOTS;
   let i = 1;
   while (i < shots.length - 1 && t > shots[i][0]) i++;
   const [t0, a] = shots[i - 1], [t1, b] = shots[i], k = smooth(t0, t1, t);
@@ -704,8 +707,7 @@ export function createDvindexStage(): Stage {
   /** What is being read on this project's own page, or -1 in the film, and where the camera is. */
   let part = -1, eye: V3 = [0, 0, 0];
   const opening = () => (part < 0 ? 0 : 1 - smooth(0.12, 0.8, part)), during = (i: number) => (part < 0 ? 0 : 1 - smooth(0.2, 0.8, Math.abs(part - i)));
-  /** On a phone the film begins with a dark tower far to the left. As soon as the camera has turned away from it, everything stands close together. */
-  const place = ({ portrait }: Pick<Frame, "portrait">, t = 1) => (part >= 0 ? NARROW : portrait ? (t < 0.1 ? TALL : NARROW) : WIDE);
+  const place = ({ portrait }: Pick<Frame, "portrait">) => (part >= 0 || portrait ? TALL : WIDE);
   const v4 = (count: number) => Array.from({ length: count }, () => new THREE.Vector4());
   const own = {
     uCalm: { value: 0 }, uWarm: { value: new THREE.Vector3(...WARM) }, uWords: { value: null as THREE.Texture | null }, uPieces: { value: null as THREE.Texture | null },
@@ -834,7 +836,7 @@ export function createDvindexStage(): Stage {
     },
 
     pose(t, frame) {
-      const pose = camera(t * LONG, frame.portrait);
+      const pose = camera(t * LONG, frame);
       part = -1;
       eye = pose.pos;
       return pose;
@@ -849,7 +851,7 @@ export function createDvindexStage(): Stage {
 
     /** Everything the change would touch says what it is, from the moment its line arrives until it is lit. */
     labels(at, frame) {
-      const t = at * LONG, { towers } = place(frame, t);
+      const t = at * LONG, { towers } = place(frame);
       return Object.fromEntries([0, 1, 2].map((i) => {
         const tower = towers[2 + i], [x, y, z] = lampOf(tower, i === 2 ? 0 : 2), from = TOUCH + i * 0.012 + 0.098;
         return [String(i), { at: [x, y + 1.9 * tower[2], z] as V3, on: smooth(from, from + 0.015, t) * (1 - smooth(YES + 0.1, YES + 0.135, t)) }];
@@ -868,7 +870,7 @@ export function createDvindexStage(): Stage {
 
     update(at, frame) {
       if (!ready) return false;
-      const t = at * LONG, p = place(frame, t), { time } = frame, s = tell(t, frame, p, eye, opening()), lamps = [lampOf(p.towers[0], 0), lampOf(p.towers[1], 1)] as const;
+      const t = at * LONG, p = place(frame), { time } = frame, s = tell(t, frame, p, eye, opening()), lamps = [lampOf(p.towers[0], 0), lampOf(p.towers[1], 1)] as const;
       if (laid !== p) lay(p);
       own.uCalm.value = s.calm;
       shine(t, s, p);

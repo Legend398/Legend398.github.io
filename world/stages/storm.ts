@@ -7,7 +7,9 @@ const WIDE = { at: [2.75, 4.2, -3.2] as V3, width: 8.9 };
 const TALL = { at: [0.35, 3.1, -3.4] as V3, width: 8.4 };
 
 /** Into the wind, up to where the snow starts to look back. */
-const trail = new Trail([[-7.5, 10.5], [-5.4, 7.6], [-3.2, 5.0], [-1.5, 2.9], [-0.6, 1.9]]);
+const trail = new Trail([[-7.5, 10.5], [-5.4, 7.6], [-3.2, 5.0], [-1.5, 2.9], [-0.6, 1.9], [0.0, 0.7]]);
+/** Where they are when it starts, and where they stop, in metres. On a phone a little further on, so that their boots stay above the button at the foot of the screen. */
+const FROM = 4, STOP = { wide: 10.7, tall: 12.1 };
 
 /**
  * The storm closes in, and then it has a face. All of that happens before there is a word to read: while the words are on the page
@@ -48,7 +50,7 @@ export function createStormStage(): Stage {
     },
     walker(t, frame) {
       const s = since(t, frame);
-      return { s: trail.length * lerp(0.36, 0.97, smooth(-0.5, 0.36, s)), lean: 0.85 * (1 - smooth(0.1, 0.42, s)) + 0.5 * away(frame), raise: smooth(0.18, 0.46, s), power: 1.15, reach: 4.2, glow: 0.07 };
+      return { s: lerp(FROM, frame.portrait ? STOP.tall : STOP.wide, smooth(-0.5, 0.36, s)), lean: 0.85 * (1 - smooth(0.1, 0.42, s)) + 0.5 * away(frame), raise: smooth(0.18, 0.46, s), power: 1.15, reach: 4.2, glow: 0.07 };
     },
     pose,
     air,
