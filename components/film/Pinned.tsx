@@ -12,11 +12,14 @@ export function Pinned({ children }: { children: ReactNode }) {
 /** What the film plays by itself at a stop of the page: moments of the place, 0 to 1, and the second at which each of them is reached. */
 export type Keys = readonly (readonly [moment: number, second: number])[];
 
+/** `up`: the second at which everything there is to see has come up. Whoever goes on after that is not kept any longer. Without it, that is the end. */
+export type Play = { keys: Keys; up?: number };
+
 const written = (keys: Keys) => keys.map(([t, second]) => `${Number(t.toFixed(4))}@${Number(second.toFixed(2))}`).join(" ");
 
 /** A stop of the page with nothing on it. The words of its scene say themselves when they are up. */
-export function Act({ keys, id, chapter }: { keys: Keys; id?: string; chapter?: string }) {
-  return <span className="act" id={id} data-chapter={chapter} data-play={written(keys)} />;
+export function Act({ keys, up, id, chapter }: Play & { id?: string; chapter?: string }) {
+  return <span className="act" id={id} data-chapter={chapter} data-play={written(keys)} data-up={up?.toFixed(2)} />;
 }
 
 type BeatProps = {

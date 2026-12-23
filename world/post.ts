@@ -122,7 +122,7 @@ vec3 blurred(vec2 uv, float level) { float l = floor(level), k = level - l; vec3
 vec3 readable(vec3 c, vec2 k) {
   if (k.x + k.y <= .002) return c;
   vec3 light = pow(max(c, 0.), vec3(2.2)); float L = max(dot(light, LUMA), 1e-5);
-  light = mix(light, mix(light / L, uShade, .38) * DIM * (1. - exp(-L / DIM)), k.x);
+  light = mix(light, mix(light / L, uShade, .62) * DIM * (1. - exp(-L / DIM)), k.x);
   L = dot(light, LUMA);
   light = mix(light, vec3(.93, .96, 1.), max(0., (BRIGHT - L) / (.95 - L)) * k.y);
   return pow(light, vec3(1. / 2.2));

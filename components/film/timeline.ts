@@ -17,10 +17,13 @@ export type Act = {
   /** Where the page stops for it, and how much taller its words are than the screen: that much can be scrolled before the way to the next stop begins. In pixels. */
   top: number;
   over: number;
-  /** Its first and its last second in the film. */
+  /** Its first and its last second in the film, and the one at which everything there is to see in it has come up. */
   from: number;
   to: number;
+  up: number;
   keys: readonly Key[];
+  /** From then on it only stays to be looked at, and may be left before its end. */
+  stays: boolean;
   /** Which camera it is seen with, on a place's own page. */
   view?: number;
   /** The page does not stop here. The film goes through it on its way to the next one. */
@@ -44,6 +47,17 @@ const PLAYED = 0.62, RESTED = 0.84;
 const PATIENCE = 1.2;
 /** Going back over more film than this many seconds is not played backwards. */
 const BACK = 3;
+/**
+ * Whoever goes on by hand misses nothing. What is left of a scene plays this much faster then, and another swipe makes it faster again by this much of that.
+ * More swipes do not: every line can still be caught. Only a page that has gone more than two stops ahead is really in a hurry.
+ */
+const HASTE = 2, MORE = 0.5, SWIPES = 1, FURTHER = 1;
+/** What has come up can be seen for at least this many seconds, however much of a hurry somebody is in. */
+const GLANCE = 1.1;
+/** For so many seconds after the film has got to another place, nobody has seen much of it. A swipe that comes that early was not meant for what is there. */
+const ARRIVED = 0.6;
+/** A picture that only drifts under its words gives way quicker than that, but it still moves, and does not jump. */
+const GLIDE = 10;
 
 /** The moment at a second of an act. The story speeds up and slows down between its keys without a jolt, starts gently and comes to rest gently. */
 const moment = (keys: readonly Key[], second: number) => {
@@ -69,13 +83,25 @@ export class Timeline {
   ahead = -1;
   /** An act that was left before its end: which one, at what moment, and the second to go on from if somebody comes back. */
   private cut: { act: number; t: number; second: number } | null = null;
+  /** Whether a place can be shown. The film does not set out for one that has not arrived yet. */
+  there: (id: StageId) => boolean = () => true;
+  /** The words of this act are done with, and the picture hurries on in the same place. */
+  gliding = false;
+  /** How fast the film runs. 1 is its own pace. */
+  pace = 1;
+  /** Whether somebody has asked it to go on faster still, and how many stops too far ahead the page has been. */
+  private urge = 0;
+  private further = 0;
+  /** How long everything in this act has been up. */
+  private seen = { act: -1, long: 0 };
+  /** How long the film has been in this place, if it got there by itself. */
+  private here = Infinity;
   /** How far the page pulls at the picture without having left yet, 0 to 1. */
   private pull = 0;
-  /** How long the page has been where it is, and how long it has been far ahead of the film. */
+  /** How long the page has been where it is. */
   private idle = 0;
-  private late = 0;
   private lastY = 0;
-  /** Seconds of film that a turn of the wheel still wants to skip. */
+  /** Seconds of film that a turn of the wheel still wants to run ahead. */
   private push = 0;
   /** Where the page was when somebody paused the film, and at which second. */
   private held: { y: number; second: number } | null = null;
@@ -90,9 +116,9 @@ export class Timeline {
       view = shots.has(place) ? view : -1;
       shots.set(place, shot);
       const seen = el.dataset.view === "" ? (view += 1) : el.dataset.view ? (view = Number(el.dataset.view)) : undefined;
-      const wait = last ? (el.dataset.after ? Number(el.dataset.after) : last.shot !== shot ? CHANGE : seen !== undefined ? TURN : ON) : 0, from = second + wait, to = from + keys[keys.length - 1][1];
+      const wait = last ? (el.dataset.after ? Number(el.dataset.after) : last.shot !== shot ? CHANGE : seen !== undefined ? TURN : ON) : 0, from = second + wait, to = from + keys[keys.length - 1][1], stays = el.dataset.up !== undefined;
       second = to;
-      return (last = { shot, el, top: el.getBoundingClientRect().top + y, over: parseFloat(el.style.getPropertyValue("--over")) || 0, from, to, keys, view: seen, passing: el.dataset.passing !== undefined });
+      return (last = { shot, el, top: el.getBoundingClientRect().top + y, over: parseFloat(el.style.getPropertyValue("--over")) || 0, from, to, up: stays ? Math.min(to, from + Number(el.dataset.up)) : to, keys, stays, view: seen, passing: el.dataset.passing !== undefined });
     });
     // the same page again, only laid out differently: the film stays where it is
     if (before && acts[this.acts.indexOf(before)]?.el !== before.el) { this.now = 0; this.cut = null; }
@@ -129,6 +155,19 @@ export class Timeline {
     return { at: i, next, way: next < 0 ? 0 : clamp01((y - rest) / Math.max(1, acts[next].top - rest)) };
   }
 
+  /** Where on the page that is, however large the screen: at which stop, how far into words that are taller than the screen, how far on the way to the next one, and whether the film was paused right there. */
+  spot(y: number) {
+    const { at, way } = this.reach(y);
+    return { at, way, inside: Math.max(0, y - this.acts[at].top), held: this.held !== null && Math.abs(y - this.held.y) < 2 };
+  }
+
+  /** The same place once the page has been laid out anew. */
+  back({ at, way, inside, held }: ReturnType<Timeline["spot"]>) {
+    const { top, over } = this.acts[at], next = this.following(at), y = way > 0 && next >= 0 ? lerp(top + over, this.acts[next].top, way) : top + Math.min(over, inside);
+    if (held && this.held) this.held.y = y;
+    return y;
+  }
+
   /** What the film shows at a second. */
   at(second: number): Moment | null {
     const { acts, cut } = this;
@@ -144,8 +183,12 @@ export class Timeline {
   seek(second: number) {
     this.now = second;
     this.ahead = -1;
+    this.gliding = false;
     this.cut = null;
-    this.pull = this.push = this.late = 0;
+    this.pace = 1;
+    this.pull = this.push = this.urge = this.further = 0;
+    this.seen = { act: -1, long: 0 };
+    this.here = Infinity;
   }
 
   /** Where the film should be for somebody who arrives at this part of the page from elsewhere: at the end of it, if they have been here before. */
@@ -202,61 +245,98 @@ export class Timeline {
     this.push = Math.min(5, this.push + seconds);
   }
 
+  /** The page has got to a place, and the film has not, or only just: it may still have something to show in the one before. The page is not taken any further then. Another swipe makes the film faster. */
+  busy(at: number) {
+    const { acts } = this, i = this.index(this.now);
+    return acts[i].shot === acts[at].shot ? this.here < ARRIVED : i < at;
+  }
+  spur() {
+    this.urge = Math.min(SWIPES, this.urge + 1);
+  }
+
   /** Play on for `dt` seconds towards where the page is. Returns true if the picture has to change at once, because the page is somewhere else altogether. */
   play(y: number, dt: number, jumped: boolean): boolean {
     const { acts } = this;
     this.ahead = -1;
+    this.gliding = false;
     if (!acts.length) return false;
     const { at, next, way } = this.reach(y), change = next >= 0 && acts[next].shot !== acts[at].shot, goal = next >= 0 && way > (change ? LEAVE : STIR) ? next : at;
-    const here = this.stop(this.index(this.now)), ahead = this.following(here), act = acts[here];
+    const i = this.index(this.now), here = this.stop(i);
     this.idle = Math.abs(y - this.lastY) > 0.5 ? 0 : this.idle + dt;
     this.lastY = y;
+    this.here = this.seen.act >= 0 && i > this.seen.act && acts[i].shot !== acts[this.seen.act].shot ? 0 : this.here + dt;
+    if (this.seen.act !== i) this.seen = { act: i, long: 0 };
+    if (this.now >= acts[i].up) this.seen.long += dt;
 
-    if (goal !== here && goal !== ahead) {
+    // straight there, unless that is where the film goes next anyway and has nothing more to show here
+    if (goal < here || (jumped && goal > here && (goal !== this.following(here) || this.now < acts[i].up))) {
       // one stop back is played backwards, if it is not far
-      const back = goal < here && goal === this.stop(here - 1) && !this.cut ? this.now - acts[goal].to : Infinity;
-      if (back <= BACK && !jumped) {
+      const back = goal === this.stop(here - 1) && !this.cut ? this.now - acts[goal].to : Infinity;
+      if (goal < here && back <= BACK && !jumped) {
         this.now = Math.max(acts[goal].to, this.now - Math.max(dt, back * (1 - Math.exp(-dt * 6))));
         return false;
       }
-      // somebody who runs through the page wants to see where they end up, not every place on the way
-      this.late += dt;
-      if (jumped || goal < here || this.late > 0.16) {
-        this.seek(goal > here ? acts[goal].from : acts[goal].to);
-        return true;
-      }
-    } else this.late = 0;
-
+      this.seek(goal > here ? acts[goal].from : acts[goal].to);
+      return true;
+    }
     if (goal > here) {
-      if (this.now < act.to) {
-        if (acts[ahead].shot !== act.shot) this.leave(here);
-        else this.now += Math.max(dt, (act.to - this.now) * (1 - Math.exp(-dt * 3.2)));
-      } else this.now += dt;
-      if (this.now >= acts[ahead].from) this.cut = null;
-      else if (acts[ahead].shot === act.shot) this.ahead = ahead;
-      this.pull = this.push = 0;
+      this.follow(i, goal, y, dt);
       return false;
     }
 
+    const act = acts[here], held = this.now < act.up || (act.stays && this.seen.long < GLANCE);
+    this.urge = this.further = 0;
     // the page pulls at the picture, or has let go of it again
-    const wanted = change && this.idle < PATIENCE ? way : 0;
+    const wanted = change && this.idle < PATIENCE && this.there(acts[next].shot.id) ? way : 0;
     this.pull += (wanted - this.pull) * (1 - Math.exp(-dt * (wanted > this.pull ? 14 : 7)));
-    if (this.now < act.to || (this.now === act.to && this.pull < 0.02)) {
-      if (this.pull > 0.04) this.leave(here);
+    if (this.now < act.to || (this.now === act.to && (held || this.pull < 0.02))) {
+      if (this.pull > 0.04 && !held) this.leave(here);
       else {
-        const more = Math.min(this.push, dt * 5);
+        // neither the wheel nor a finger that pulls at it cuts off what is being shown. It plays faster
+        const more = Math.min(this.push, dt * HASTE);
         this.push -= more;
-        this.now = Math.min(act.to, this.now + dt + more);
+        this.run(1 + (HASTE - 1) * clamp01(this.pull * 3), dt, this.now < act.up ? act.up : act.to, more);
         return false;
       }
     }
-    const first = acts[here + 1], held = act.to + (first ? (first.from - act.to) * this.pull : 0);
-    this.now += (held - this.now) * (1 - Math.exp(-dt * (held > this.now ? 14 : 6)));
+    const first = acts[here + 1], pulled = act.to + (first ? (first.from - act.to) * this.pull : 0);
+    this.now += (pulled - this.now) * (1 - Math.exp(-dt * (pulled > this.now ? 14 : 6)));
     if (this.now - act.to < 0.02 && this.pull < 0.02) {
       this.now = this.cut ? this.cut.second : act.to;
       this.cut = null;
     }
     return false;
+  }
+
+  /** On at this pace, but not past this second: what begins there has a pace of its own. */
+  private run(pace: number, dt: number, until: number, more = 0) {
+    this.pace += (pace - this.pace) * (1 - Math.exp(-dt * 10));
+    this.now = Math.min(until, this.now + dt * this.pace + more);
+  }
+
+  /** Somebody has gone on by hand. The film leaves nothing out on its way there. It shows the rest of everything, only faster, and what is up can still be seen for a moment. */
+  private follow(i: number, goal: number, y: number, dt: number) {
+    const { acts } = this, act = acts[i], next = acts[i + 1], after = acts.findIndex(({ shot }, j) => j > i && shot !== act.shot);
+    let stops = 0;
+    for (let j = this.stop(i); j < goal; j = this.following(j)) stops++;
+    if (after < 0 || after > goal) this.ahead = goal;
+    this.urge = Math.max(this.urge, Math.min(SWIPES, stops - 1));
+    this.further = Math.max(this.further, stops - 2);
+    this.pull = this.push = 0;
+    const hurry = 1 + MORE * this.urge + FURTHER * this.further;
+    // what plays between two stops is a part of the way
+    if (this.now < act.up) this.run((act.passing ? 1 : HASTE) * hurry, dt, act.up);
+    // once the page is past the next place, it has carried the words off
+    else if (this.now <= act.to && ((act.stays && this.seen.long < GLANCE && (after < 0 || y <= acts[after].top + 2)) || (next.shot !== act.shot && !this.there(next.shot.id)))) this.run(1, dt, act.to);
+    else if (this.now < act.to && next.shot === act.shot) {
+      this.gliding = true;
+      this.run(Math.min(GLIDE, Math.max(HASTE * hurry, (act.to - this.now) * 3.2)), dt, act.to);
+    } else {
+      if (this.now < act.to) this.leave(i);
+      this.run(hurry, dt, next.from);
+      this.gliding = next.shot === act.shot && this.now < next.from;
+      if (this.now >= next.from) this.cut = null;
+    }
   }
 
   /** Out of an act before it has ended. */

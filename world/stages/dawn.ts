@@ -9,7 +9,7 @@ import { Trail } from "../trail";
 import { Trees, type Tree } from "../trees";
 import type { Air, Frame, Pose, Stage, StageContext, V3 } from "../types";
 import { BLUE, clamp01, DAWN, lerp, mixAir, path, smooth, swing } from "../types";
-import { DOT, NAME, boxFor, first } from "./name";
+import { DOT, NAME, facing, type Box, type Shape } from "./name";
 import { at, EYE } from "./plan";
 import { boat, bridge, carriage, engine, fluke, hall, hut, tower, track } from "./small";
 
@@ -21,7 +21,7 @@ type Point = readonly [number, number];
  * that ends on the dot of the i. The sun reaches them in the order they were visited, and in each one the lamps go out.
  */
 type Layout = {
-  box: ReturnType<typeof boxFor>;
+  box: Box;
   size: number;
   /** Middle and half length and width. */
   sea: readonly [number, number, number, number];
@@ -38,6 +38,11 @@ type Layout = {
   firs: readonly Tree[];
   way: Trail;
 };
+
+/** The name in the morning, and where the film ends: in front of it, as at the beginning, only higher up, because now the whole night lies behind it. */
+const low = (aspect: number) => clamp01((aspect - 0.462) / 0.13);
+const boxFor = ({ portrait, aspect }: Shape): Box => (portrait ? [0, -2, 24, 31 + 9 * low(aspect)] : [0, -2.5, 43, 43]);
+const ending = ({ portrait, aspect }: Shape) => (portrait ? facing(48.5 * (0.462 / aspect) ** 0.85, lerp(23.1, 17.3, low(aspect)), lerp(16.9, 15.4, low(aspect)), 57) : facing(40.9 * Math.max(1, (1.5 / aspect) ** 0.9), 25.3, 12.95, 46));
 
 /** Radius of the ring and length of the bridge in the small models. */
 const RING = 3.1, SPAN = 3.5;
@@ -317,7 +322,7 @@ vec4 relief(vec2 p) {
     },
     edge,
     pose(t, frame) {
-      const { portrait, aspect } = frame, last = first(frame);
+      const { portrait, aspect } = frame, last = ending(frame);
       // the whole night on one plain, close enough to see that everything still moves; then further back, until there is a name in front of it.
       // The camera stands as far off as it takes to get both ends of it into the picture
       const from = (x: number, tilt: number, far: number, z: number): Pose => ({ pos: [x, far * Math.sin(tilt), z + far * Math.cos(tilt)], look: [x * 0.4, 0.2, z], fov: 45, focus: [far, far * 0.22, 0.55] });

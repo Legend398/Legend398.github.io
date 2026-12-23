@@ -5,7 +5,7 @@ import { Still } from "@/components/film/Still";
 export default function NotFound() {
   return (
     <main className="scene lost" id="main-content" data-stage="lost">
-      <Still id="lost" />
+      <Still id="lost" opens />
       <Act keys={[[0, 0]]} />
       <Pinned>
         <div className="words" data-words>

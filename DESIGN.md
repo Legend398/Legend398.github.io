@@ -18,7 +18,7 @@ Every project is a place, and what happens there is what the project does. A pla
 | `storm` | The wind closes in, and its snow comes together as a portrait. Then the photograph itself is there, with frost at its edges. | Who Himanshu is. |
 | `window` | One lit window in the storm. The camera goes through it. | There is somewhere to go. |
 | `room` | A log room with a fire. What there is to say glows on the timber. | Work, degree, courses, tools. |
-| `dawn` | The first camera again, by daylight, with every place of the night on the map. | How to get in touch. |
+| `dawn` | The name in the snow again, by daylight, with every place of the night on the map. | How to get in touch. |
 | `lost` | A blizzard without a path. The snow itself writes 404. | A wrong address. |
 
 Places next to each other differ in colour, in the height of the camera and in pace.
@@ -30,6 +30,7 @@ Places next to each other differ in colour, in the height of the camera and in p
 Everybody should know at any moment where they are and how much there is to come.
 
 - **One swipe, one stop.** The home page has 17 stops, a case study 13 to 15. What happens at a stop plays by itself, for as long as its lines need to be read. Nobody has to scroll a story along, and nothing is waiting behind an empty stretch. Before you add a stop, find out what can go.
+- **Nobody skips a scene by scrolling.** Whoever swipes on while something is still playing sees the rest of it twice as fast, and three times as fast if they swipe again. More swipes do not make it any faster, so every line can still be caught. The page waits at the next stop until the scene is over and the film has got there, even if the phone is turned meanwhile. Only a link leads straight to another place.
 - **Every project has the same three beats.** First what it is, with one thing to press. Then its place acts that out, with subtitles, and there is nothing else to read. Then the real thing comes up beside it: a picture of the product, or for a tool that lives in the terminal, a run of it, word for word. In a case study it can be a recording as well. That is a picture with a button until somebody presses it, and it stops when the walk goes on.
 - **Every case study has the same parts** in the same order: title, problem, solution, the first real screen or a real run, the steps, what I built, its other screens, results, and the way on to the next one. Each part has the screen to itself.
 - **Show it before you explain it.** Whoever leaves after the solution has seen the thing work.
@@ -74,14 +75,14 @@ One family, Anek Latin, in one variable file (`app/fonts/anek-latin.woff2`): wei
 
 ## Motion
 
-- **The page says where, the film says when.** `data-play` on an element is a stop of the page and has the moments that play there, with the second of each (`lib/acts.ts`). Scrolling is the browser's own, and on a phone it comes to rest at every stop, however hard the swipe. Somebody who goes on early is taken along at once: the words change with the swipe and the picture hurries after them. Two stops or more ahead, it goes straight there.
+- **The page says where, the film says when.** `data-play` on an element is a stop of the page and has the moments that play there, with the second of each (`lib/acts.ts`). Scrolling is the browser's own, and on a phone it comes to rest at every stop, however hard the swipe. If the page gets ahead of the film, the film hurries after it and leaves nothing out (`HASTE` in `components/film/timeline.ts`). `up` in an act is the second at which there is nothing more to come in it. What came up last can still be seen for about a second. Nor does the film set out for a place that has not been loaded yet.
 - **Paused, the page is the clock.** Then scrolling moves the film through every scene, with a rest at the end of each, so nothing is only there for those who keep up. On a phone it does not catch on the stops as long as that lasts.
 - **A place depends only on its moment.** The same moment gives the same walker, camera and story, whichever way you came. Only drifting snow, dust and flames have a time of their own.
 - **From place to place** the wind blows. In 1.7 seconds it picks up the old picture, carries it off, and the new place is behind it. There is something to see at every moment: no black, no white, no bars. `entrance` in the place that is coming can add to that: with `lantern` the camera has closed in on the walker, who stays where they are; with `flare` a light comes straight out of the new place. With a `door` the camera flies from one place into the next, and nobody sees the change.
 - **A camera goes round things.** Between two shots it passes a post, a mast or a wall at least a metre away. One frame inside a beam is a black flash.
 - **Check it playing and swiped through fast, not only paused.** A paused picture puts every snow grain and every breath of smoke where it would have got to by then. Only the running film shows what is still on its way: no grain in front of the photograph, no gaps in the smoke of a train that somebody sends round in one flick.
 - **Words stay where they are.** They come up one line after another and leave all together. They never slide past, fly, bounce or type themselves. Only words that need more than one screen move, and they fade out before they reach the menu.
-- **On the page** only opacity, colour and small transforms change, in 140 to 500 ms, with `--ease`. The picture itself comes up once, in 1.1 s.
+- **On the page** only opacity, colour and small transforms change, in 140 to 500 ms, with `--ease`.
 - **Pause stops everything.** Two pictures taken one after the other are then the same. The choice is kept from page to page. Sound is off until somebody asks for it.
 
 ## Writing in the world
@@ -108,15 +109,23 @@ Every line has to be readable at every moment: 4.5 to 1, or 3 to 1 from 24 px.
 - On low screens, such as a phone on its side, words stand beside the picture and are set smaller, and `world/world.ts` shows a little more of the place, so nothing hides behind the menu. The end of `app/globals.css` has those rules.
 - A tablet held upright gets the pictures of a phone. In a case study its words therefore stand below, as they do there.
 
+## The first second
+
+Nobody ever looks at an empty page. The moon, the mountains and the name in the snow are there with the first line of text, long before the film is.
+
+- They are a photograph of the first frame of the film, and it lies exactly where the film will be. The film takes over behind it, and nobody sees that happen. For that the opening is set up once for every shape of screen: `lib/first.ts` lists them, and `least` in a place's frame is the shape to go by.
+- Until the photograph has arrived, a blurred one the size of a stamp is in its place. It is part of the page itself.
+- Whoever scrolls on before the film is there reads the words over the same picture, dark and out of focus. A case study opens with its own place like that.
+
 ## Without the film
 
-The page is whole without it. All words are in the HTML. Every place has a still for wide screens and one for tall ones, and the layout with stills is its own, not a film that has stopped.
+The page is whole without it. All words are in the HTML. Every place has a still for wide screens and one for tall ones, the first one has fourteen, and the layout with stills is its own, not a film that has stopped.
 
 - Reduced motion or a data saver: stills, and a button that plays the film. Nothing of the film is downloaded before that.
 - No WebGL 2, drawing in software, too slow, or a file that does not arrive: stills, at the same place on the page.
 - No JavaScript: stills.
 
-When a place changes, its stills have to be made again.
+When a place changes, its stills have to be made again. For the first one, `npm run pictures` does it. That is also needed when the words on the first screen change, because the picture keeps calm behind them.
 
 ## Budget
 
@@ -128,4 +137,4 @@ When a place changes, its stills have to be made again.
 
 ## Before it goes out
 
-`npm run verify`. The tests in `e2e/` check most of what is written here: contrast on every page at four widths, targets of at least 44 px, the way through the page by keyboard, stills without motion, WebGL or JavaScript, and the film itself. They also read through the whole film on six sizes of screen, to see that every line can be read whole and none stands on another, and they swipe, to see that every swipe ends at the next stop. They cannot see whether it is any good. Look at every place, on a wide screen and on a phone, let it play, and go through it both ways.
+`npm run verify`. The tests in `e2e/` check most of what is written here: contrast on every page at four widths, targets of at least 44 px, the way through the page by keyboard, stills without motion, WebGL or JavaScript, the first picture on fifteen screens, and the film itself. They also read through the whole film on six sizes of screen, to see that every line can be read whole and none stands on another, and they swipe, to see that every swipe ends at the next stop and that no scene is cut short. `e2e/timeline.spec.ts` tries that on the clock of the film alone, in a second. They cannot see whether it is any good. Look at every place, on a wide screen and on a phone, let it play, and go through it both ways.

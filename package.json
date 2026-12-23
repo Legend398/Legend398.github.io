@@ -16,7 +16,8 @@
     "test:e2e": "npm run build:pages && playwright test --project=chromium",
     "verify": "npm run lint && npm run typecheck && npm run verify:pages && playwright test --project=chromium",
     "verify:pages": "npm run build:pages && node scripts/verify-pages-export.mjs",
-    "preview:pages": "node scripts/serve-pages.mjs"
+    "preview:pages": "node scripts/serve-pages.mjs",
+    "pictures": "npm run build:pages && node scripts/first-pictures.mjs"
   },
   "dependencies": {
     "next": "^16.3.0",

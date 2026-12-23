@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Names } from "@/components/film/Names";
 import { Act, Beat, Pinned } from "@/components/film/Pinned";
-import { Still } from "@/components/film/Still";
+import { First, Still } from "@/components/film/Still";
 import { Out } from "@/components/Out";
 import { Proof } from "@/components/ProductShot";
 import { ACTS, beside, PACE, story } from "@/lib/acts";
@@ -102,8 +102,8 @@ export default function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <section className="scene sceneName" data-stage="name" aria-label="Introduction">
-        <Still id="name" />
-        <Act keys={ACTS.title} />
+        <First />
+        <Act {...ACTS.title} />
         <Pinned>
           <div className="title" data-words="title" data-to="0.09">
             <h1>{profile.name}</h1>
@@ -116,9 +116,9 @@ export default function HomePage() {
             </p>
           </div>
         </Pinned>
-        <Act id="work" keys={ACTS.work} />
+        <Act id="work" {...ACTS.work} />
         <Pinned>
-          <div className="words workList" data-words data-from="0.5">
+          <div className="words workList" data-words="list" data-from="0.5">
             <h2>Work</h2>
             <Rows list={main} />
             <h3>Smaller projects</h3>
@@ -139,7 +139,7 @@ export default function HomePage() {
         >
           <Still id={project.stage} />
           <Names of={project} />
-          <Act keys={beside(project)} />
+          <Act {...beside(project)} />
           <Pinned>
             <div className="words" data-words data-to={PACE[project.stage]!.away}>
               <h2 id={`${project.stage}-title`}>{project.claim}</h2>
@@ -152,7 +152,7 @@ export default function HomePage() {
               </p>
             </div>
           </Pinned>
-          <Act keys={story(project)} />
+          <Act {...story(project)} />
           {project.captions ? <Captions lines={project.captions} /> : null}
           <Pinned>
             <Proof shot={project.shot} ending={project.ending}>
@@ -164,7 +164,7 @@ export default function HomePage() {
 
       <section className="scene sceneStorm" data-stage="storm" data-part="about" aria-labelledby="about-title">
         <Still id="storm" />
-        <Act id="about" chapter="About me" keys={ACTS.face} />
+        <Act id="about" chapter="About me" {...ACTS.face} />
         <Captions lines={about.captions.storm} />
         <Pinned>
           <div className="words" data-words="face" data-from="0.24">
@@ -177,7 +177,7 @@ export default function HomePage() {
       {/* out of the storm, up to a lit window, and through it */}
       <div className="scene sceneWindow" data-stage="window" data-part="about">
         <Still id="window" />
-        <Act keys={ACTS.window} />
+        <Act {...ACTS.window} />
         <Captions lines={about.captions.window} />
       </div>
 
@@ -217,8 +217,8 @@ export default function HomePage() {
 
       <section className="scene sceneDawn" data-stage="dawn" data-part="contact" aria-labelledby="contact-title">
         <Still id="dawn" />
-        <Act chapter="Map" keys={ACTS.above} />
-        <Act id="contact" chapter="Contact" keys={ACTS.contact} />
+        <Act chapter="Map" {...ACTS.above} />
+        <Act id="contact" chapter="Contact" {...ACTS.contact} />
         <Pinned>
           {/* the places of the night, seen from above */}
           <nav className="places" aria-label="Back to a place">

@@ -227,7 +227,6 @@ html[data-film="on"][data-top="1"] body:has(.home) .siteName {
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 1100ms linear;
 }
 
 .filmProbe {
@@ -619,11 +618,41 @@ main {
   object-fit: cover;
 }
 
+.still.opens {
+  overflow: hidden;
+}
+
+/* what is there of the first one before it has arrived */
+.still.opens::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -1.5rem;
+  background: var(--stamp-tall) center / 100% 100%;
+  filter: blur(10px);
+}
+
+@media (min-aspect-ratio: 4/5) {
+  .still.opens::before {
+    background-image: var(--stamp-wide);
+  }
+}
+
+/* photographed for the tallest screen, so there is more of it below than most of them show */
+.still.opens:not(.glimpse) img {
+  object-position: 50% 0;
+}
+
 .still::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(to top, var(--night), transparent 26%), linear-gradient(to var(--far), rgb(5 10 20 / 0.8), rgb(5 10 20 / 0.62) 44%, transparent 70%);
+}
+
+/* the first one was taken with words on it, so it is calm behind them already */
+.sceneName > .still::after {
+  background: linear-gradient(to top, var(--night), transparent 26%), linear-gradient(to right, rgb(5 10 20 / 0.4), transparent 60%);
 }
 
 /* each picture comes up out of the night that the one before it went down into */
@@ -723,6 +752,11 @@ html:not([data-film="on"]) {
       flex-direction: column;
       justify-content: flex-end;
       padding-bottom: 1.5rem;
+    }
+
+    /* and the button that plays the film lies below them */
+    &[data-film="ask"] .title {
+      padding-bottom: 5.25rem;
     }
 
     .scene.sceneName > .still::after {
@@ -1157,8 +1191,53 @@ html[data-film="on"] {
     opacity: 1;
   }
 
-  .still {
+  /* only at the very top the same picture is there already */
+  &:not([data-top="1"]) .film canvas {
+    transition: opacity 900ms linear;
+  }
+
+  .still:not(.opens) {
     display: none;
+  }
+
+  /* The picture a page opens with is there from the first moment. On the home page the film begins behind it with the very same one, so nobody sees one take over from the other */
+  .still.opens {
+    --as-tall-as: calc(1.16 * var(--screen));
+    position: fixed;
+    inset: 0 0 auto;
+    height: 100lvh;
+    margin: 0;
+    pointer-events: none;
+    opacity: var(--there, 1);
+    transition: opacity 400ms linear;
+  }
+
+  /* no toolbars here that could go away */
+  @media (min-aspect-ratio: 4/5) and (min-height: 481px) {
+    .still.opens {
+      --as-tall-as: var(--screen);
+    }
+  }
+
+  .still.opens::after {
+    content: none;
+  }
+
+  .still.opens:not(.glimpse) img {
+    height: var(--as-tall-as);
+  }
+
+  /* what there is of any other place is not quite what the film will show. And somebody who is quicker than the film came for the words */
+  .still.glimpse,
+  &[data-told]:not([data-top="1"]) .still.opens {
+    --there: 0.3;
+    filter: blur(12px);
+  }
+
+  &[data-picture="live"] .still.opens {
+    display: none;
+    opacity: 0;
+    transition: opacity 900ms linear, display 900ms allow-discrete;
   }
 
   .siteHeader {
@@ -1311,7 +1390,8 @@ html[data-film="on"] {
     position: fixed;
     z-index: 2;
     right: 0;
-    bottom: 11svh;
+    /* clear of the route, however low the window is */
+    bottom: max(11svh, 5.25rem);
     left: 0;
     height: 0;
     padding: 0;
@@ -2307,6 +2387,50 @@ html[data-film="on"] {
     }
   }
 
+  /* a low window: words are set smaller, so that all of them stand above the bar */
+  @media (max-height: 560px) and (min-aspect-ratio: 5/4) {
+    .project .words {
+      --y: 4.5rem;
+      --w: min(54vw, 36rem);
+      width: var(--w);
+      max-width: none;
+    }
+
+    .project .words h2 {
+      font-size: 1.375rem;
+    }
+
+    .project .words p {
+      margin-top: 0.4375rem;
+      font-size: 1rem;
+      line-height: 1.35;
+    }
+
+    .sceneLoop .proof {
+      bottom: 5.25rem;
+      width: auto;
+      max-width: 52vw;
+    }
+
+    .proof .session {
+      padding: 0.5rem 0.75rem;
+      font-size: 0.8125rem;
+      line-height: 1.4;
+    }
+
+    .onward .pin {
+      padding-top: 4rem;
+    }
+
+    .onward .chapter {
+      width: min(60vw, 40rem);
+    }
+
+    .onward h2 {
+      font-size: 2rem;
+    }
+  }
+
   /* a phone on its side, or a page at twice its size */
   @media (max-height: 480px) and (min-aspect-ratio: 5/4) {
     .filmLabel b {
@@ -2385,45 +2509,6 @@ html[data-film="on"] {
       line-height: 1.35;
     }
 
-    .workList h2 {
-      font-size: 1.3125rem;
-    }
-
-    .workList ul {
-      margin-top: 0.375rem;
-    }
-
-    .workList a {
-      padding: 0.1875rem 0;
-    }
-
-    .workList strong {
-      font-size: 1rem;
-    }
-
-    .workList :is(em, span) {
-      font-size: 0.875rem;
-      line-height: 1.3;
-    }
-
-    .workList h3 {
-      margin-top: 0.625rem;
-      font-size: 0.875rem;
-    }
-
-    .workList .small {
-      margin-top: 0.25rem;
-    }
-
-    .workList .small a {
-      padding: 0.25rem 0;
-    }
-
-    /* what each of them does is said in its own place */
-    .workList .small span {
-      display: none;
-    }
-
     /* the longest words of the film */
     .sceneDvindex .words {
       --w: min(52vw, 31rem);
@@ -2460,12 +2545,6 @@ html[data-film="on"] {
 
     .sceneLoop .proof {
       max-width: 50vw;
-    }
-
-    .proof .session {
-      padding: 0.5rem 0.75rem;
-      font-size: 0.8125rem;
-      line-height: 1.4;
     }
 
     .proof .productShot {
@@ -2523,14 +2602,6 @@ html[data-film="on"] {
       margin-inline: calc((100% - min(40rem, 100vw - 2 * var(--edge))) / 2);
     }
 
-    .onward .pin {
-      padding-top: 4rem;
-    }
-
-    .onward h2 {
-      font-size: 2rem;
-    }
-
     .sceneDawn .words {
       --y: 3.5rem;
       --w: 54vw;
@@ -2557,6 +2628,139 @@ html[data-film="on"] {
       width: 29vw;
       padding: 0;
       font-size: 0.8125rem;
+    }
+  }
+
+  /* a phone on its side while the browser shows its own bars */
+  @media (max-height: 400px) and (min-aspect-ratio: 5/4) {
+    .project .words {
+      --y: 3.5rem;
+      --w: min(60vw, 36rem);
+    }
+
+    .project .words h2 {
+      font-size: 1.1875rem;
+    }
+
+    .project .words p {
+      margin-top: 0.25rem;
+      font-size: 0.9375rem;
+      line-height: 1.3;
+    }
+
+    .project .words .links {
+      gap: 0 1.125rem;
+    }
+
+    .onward .pin {
+      padding-top: 3.5rem;
+    }
+
+    .onward h2 {
+      margin-top: 0;
+      font-size: 1.5rem;
+    }
+
+    .onward p {
+      margin-top: 0.125rem;
+      font-size: 0.9375rem;
+      line-height: 1.3;
+    }
+  }
+
+  @media (max-height: 380px) and (min-aspect-ratio: 5/4) {
+    .project .words .quiet {
+      display: none;
+    }
+  }
+
+  @media (max-height: 320px) and (min-aspect-ratio: 5/4) {
+    .project .words {
+      --y: 3.25rem;
+    }
+
+    .project .words h2 {
+      font-size: 1.0625rem;
+    }
+
+    .project .words p {
+      font-size: 0.875rem;
+    }
+
+    .project .words .about,
+    .workList :is(h2, h3) {
+      display: none;
+    }
+
+    .onward .kicker {
+      display: none;
+    }
+
+    .sceneDawn .words {
+      --y: 3rem;
+    }
+
+    .sceneDawn .words h2 {
+      font-size: 1.0625rem;
+    }
+
+    .sceneDawn .words p {
+      margin-top: 0.125rem;
+      font-size: 0.875rem;
+      line-height: 1.3;
+    }
+
+    .sceneDawn .email {
+      margin-top: calc(0.25rem - var(--press));
+      font-size: 1.125rem;
+    }
+  }
+
+  /* names count for more than descriptions */
+  @media (max-height: 550px) {
+    .workList h2 {
+      font-size: 1.3125rem;
+    }
+
+    .workList ul {
+      margin-top: 0.375rem;
+    }
+
+    .workList a {
+      padding: 0.1875rem 0;
+    }
+
+    .workList strong {
+      font-size: 1rem;
+    }
+
+    .workList :is(em, span) {
+      font-size: 0.875rem;
+      line-height: 1.3;
+    }
+
+    .workList h3 {
+      margin-top: 0.625rem;
+      font-size: 0.875rem;
+    }
+
+    .workList .small {
+      margin-top: 0.25rem;
+    }
+
+    .workList .small a {
+      padding: 0.25rem 0;
+    }
+
+    /* what each of them does is said in its own place */
+    .workList .small span {
+      display: none;
+    }
+  }
+
+  @media (max-height: 380px) {
+    .workList span {
+      display: none;
     }
   }
 }

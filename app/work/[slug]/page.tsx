@@ -86,7 +86,7 @@ export default async function WorkPage({ params }: WorkPageProps) {
   return (
     <main id="main-content" data-chapter={project.title}>
       <article className="scene walk" data-stage={project.stage} data-part="work">
-        <Still id={project.stage} />
+        <Still id={project.stage} opens />
         <Names of={project} />
         <Beat as="header" {...play(walk.title)}>
           <div className="chapter opening" data-words="opening">

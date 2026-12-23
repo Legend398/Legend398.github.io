@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { about, contact, projects } from "../lib/portfolio";
-import { casePages, expect, expectShown, filmIs, stopsOf, tabThrough, test } from "./site";
+import { casePages, expect, expectShown, filmIs, finger, stopsOf, tabThrough, test } from "./site";
 
 /*
  * The film itself. These tests draw it in software, where a frame takes a third of a second. So they are few, their
@@ -37,6 +37,17 @@ async function still(page: Page) {
   return last;
 }
 
+/** What is on the screen in a few hundred points, each of them 0 to 255: nothing of it is a single flake or a letter. */
+async function gist(page: Page) {
+  const taken = (await page.screenshot(patient)).toString("base64");
+  return page.evaluate(async (png) => {
+    const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob(), { resizeWidth: 24, resizeHeight: 24, resizeQuality: "high" });
+    const pen = Object.assign(document.createElement("canvas"), { width: 24, height: 24 }).getContext("2d")!;
+    pen.drawImage(picture, 0, 0);
+    return [...pen.getImageData(0, 0, 24, 24).data].filter((_, i) => i % 4 < 3);
+  }, taken);
+}
+
 for (const [device, options] of [
   ["a desktop", { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 0.25 }],
   ["a phone", { viewport: { width: 390, height: 844 }, deviceScaleFactor: 0.5, isMobile: true, hasTouch: true }],
@@ -60,8 +71,10 @@ for (const [device, options] of [
       await expectShown(page.getByRole("heading", { name: contact.heading }), patient.timeout);
       await expect(page.locator("html"), "it ends in daylight").toHaveAttribute("data-ground", "day", patient);
 
-      // paused in the middle of a scene it stays as it is, and the page goes on from there
+      // paused in the middle of a scene it stays as it is, and the page goes on from there. Whoever comes back to a scene finds it at its end, so go to it from the beginning
       const [, , , story] = await stopsOf(page), pause = page.getByRole("button", { name: "Pause the picture" });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expectShown(page.getByRole("heading", { level: 1 }), patient.timeout);
       await page.evaluate((y) => window.scrollTo(0, y), story);
       await expectShown(page.getByText(projects[0].captions![0].text), patient.timeout);
       await pause.click();
@@ -84,12 +97,34 @@ for (const [device, options] of [
       await filmIs(page, "on");
     });
 
+    test("the film begins with the picture that was there before it", async ({ page }) => {
+      await page.addInitScript(() => sessionStorage.setItem("film-paused", "yes"));
+      let send = () => {};
+      const sent = new Promise<void>((resolve) => (send = resolve));
+      await page.route(/\/world\/[^/]+\.(png|webp|bin)$/, (route) => sent.then(() => route.continue()));
+      await page.goto("/?film=on");
+      const opening = page.locator(".still.opens");
+      await expect.poll(() => opening.locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+      await expect(page.locator("html")).toHaveAttribute("data-told");
+      // whoever moves the mouse meanwhile would find a second moon somewhere else
+      if (device === "a desktop") await page.mouse.move(1000, 300);
+      const before = await gist(page);
+      send();
+      await live(page);
+      await expect(opening).toBeHidden(patient);
+      const after = await gist(page), apart = before.map((value, i) => Math.abs(value - after[i]));
+      expect(before.reduce((sum, value) => sum + value) / before.length, "it is not dark").toBeGreaterThan(40);
+      // if not, the place has changed: take the pictures again with npm run pictures
+      expect(apart.reduce((sum, value) => sum + value) / apart.length, "nobody sees the change").toBeLessThan(6);
+    });
+
     test("whoever goes through it with Tab always sees where they are", async ({ page }) => {
       // a paused film draws a new picture only where the page moves
       await page.addInitScript(() => sessionStorage.setItem("film-paused", "yes"));
       for (const path of ["/", casePages[1]]) {
         await page.goto(`${path}?film=on`);
         await live(page);
+        await expect(page.locator(".still.opens"), "nothing is left lying over the film").toHaveCSS("opacity", "0", patient);
         const { stops, order, hidden } = await tabThrough(page, 15_000);
         expect.soft(order, `${path}: every stop once, in the order of the page`).toEqual(Array.from({ length: stops }, (_, i) => i));
         expect.soft(hidden, `${path}: stops nobody can see`).toEqual([]);
@@ -98,6 +133,43 @@ for (const [device, options] of [
     });
   });
 }
+
+test.describe("with a finger", () => {
+  test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 0.5, isMobile: true, hasTouch: true });
+
+  test("whoever swipes on in the middle of a scene still sees all of it", async ({ page }) => {
+    await page.goto("/?film=on");
+    await live(page);
+    // everything that comes up, one after the other
+    await page.evaluate(() => {
+      const up: string[] = [];
+      Object.assign(window, { up });
+      new MutationObserver((changes) => {
+        for (const { target } of changes) if ((target as HTMLElement).hasAttribute("data-on")) up.push((target as HTMLElement).innerText.replace(/\s+/g, " ").trim());
+      }).observe(document.body, { subtree: true, attributeFilter: ["data-on"] });
+    });
+    const up = () => page.evaluate(() => (window as unknown as { up: string[] }).up), here = () => page.evaluate(() => Math.round(scrollY));
+    const [, , , story, next] = await stopsOf(page), swipe = await finger(page), [sea, train] = projects, lines = sea.captions!.map((line) => line.text);
+    await page.evaluate((y) => scrollTo(0, y), story);
+    await expectShown(page.getByText(lines[0]), patient.timeout);
+    // until the place is there, its last words are up
+    await page.evaluate(() => { (window as unknown as { up: string[] }).up.length = 0; });
+    await swipe(300);
+    await expect.poll(here, "the page goes on").toBe(next);
+    // and again, long before the scene is over: it is faster now, but it does not end there
+    await expectShown(page.getByText(lines[1]), patient.timeout);
+    await swipe(300);
+    expect(await here(), "the page waits for the scene").toBe(next);
+    // not even somebody who turns the phone meanwhile misses any of it
+    await page.setViewportSize({ width: 640, height: 360 });
+    const [, , , , turned] = await stopsOf(page);
+    expect(turned).toBeLessThan(next);
+    await expect.poll(up, { message: "the next place", timeout: 120_000 }).toContainEqual(expect.stringContaining(train.claim));
+    expect(await here(), "the page is still at that stop").toBe(turned);
+    // the real thing at the end of it was up as well, and only then the next place
+    expect((await up()).map((text) => [...lines, sea.shot!.caption!, train.claim].find((line) => text.includes(line)))).toEqual([...lines.slice(1), sea.shot!.caption, train.claim]);
+  });
+});
 
 test.describe("all the way through", () => {
   test.use({ viewport: { width: 320, height: 180 }, deviceScaleFactor: 1 });
@@ -193,9 +265,10 @@ test.describe("from page to page", () => {
     await expect(async () => {
       await link.evaluate((at) => window.scrollTo(0, [...at.closest("[data-stage]")!.querySelectorAll("[data-play]")].at(-1)!.getBoundingClientRect().top + scrollY));
       await expectShown(link, 150_000);
-      await link.click({ timeout: 2000 });
+      // a busy machine can call a click too late that has worked. What counts is where it leads
+      await link.click({ timeout: 2000 }).catch(() => undefined);
+      await expect(page).toHaveURL(/\/work\/stocklane\/$/, { timeout: 15_000 });
     }).toPass();
-    await expect(page).toHaveURL(/\/work\/stocklane\/$/, patient);
     // the name is on the sign over the gate, so the first words on the page are the ones that come after it
     const name = page.getByRole("heading", { level: 1, name: "Stocklane" });
     await expect(name).toBeInViewport();

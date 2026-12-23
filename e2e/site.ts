@@ -98,6 +98,17 @@ export const pretendCard = (page: Page) => page.addInitScript(() => {
   };
 });
 
+/** A quick swipe upwards, `far` pixels long. The page needs a touch screen for it. */
+export async function finger(page: Page) {
+  const touch = await page.context().newCDPSession(page), { width, height } = page.viewportSize()!, from = Math.round(height * 0.78);
+  return async (far: number) => {
+    const begun = Date.now() / 1000, at = (type: "touchStart" | "touchMove" | "touchEnd", y: number, second: number) => touch.send("Input.dispatchTouchEvent", { type, timestamp: begun + second, touchPoints: type === "touchEnd" ? [] : [{ x: width / 2, y }] });
+    await at("touchStart", from, 0);
+    for (let part = 1; part <= 6; part++) await at("touchMove", from - (far * part) / 6, part * 0.012);
+    await at("touchEnd", 0, 0.076);
+  };
+}
+
 /** Pictures load when they come near the screen, so go past all of them once. */
 export async function scrollThrough(page: Page) {
   const { tall, step } = await page.evaluate(() => ({ tall: document.documentElement.scrollHeight, step: innerHeight / 2 }));

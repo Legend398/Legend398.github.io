@@ -126,6 +126,8 @@ export class World {
   private thrift = 1;
 
   private size = { w: 1, h: 1, dpr: 1, view: 1 };
+  /** The narrowest and the widest screen that the opening looks the same on as it does on this one. */
+  private shape: { least: number; most: number; only?: string } = { least: Infinity, most: 0 };
   /** Whether everything that is drawn into has that size by now. */
   private cut = false;
   private time = 0;
@@ -136,8 +138,6 @@ export class World {
   private seenWalker = new THREE.Vector4();
   private lastPosts: Posts = NONE;
   private felt = { wind: 1.5, step: 0, place: "name" as StageId };
-  /** 0 before moonrise, 1 once the moon is up. The page animates this once, on arrival. */
-  rise = 1;
   /** How far the visitor can swing the moon here. Close to nothing where there is no moon to see. */
   swing = 1;
 
@@ -290,9 +290,10 @@ export class World {
 
   // ---- input ---------------------------------------------------------------------------------------------------
 
-  /** `view` is the part of the height that is always in sight. Every picture is composed for that part, and runs on below it. */
-  resize(w: number, h: number, dpr: number, view = h) {
+  /** `view` is the part of the height that is always in sight. Every picture is composed for that part, and runs on below it. For `shape` see lib/first.ts. */
+  resize(w: number, h: number, dpr: number, view = h, shape = this.shape) {
     this.size = { w, h, dpr, view: Math.min(h, Math.max(1, view)) };
+    this.shape = shape;
     this.camera.aspect = w / this.size.view;
     (this.post.final.uniforms.uScreen.value as THREE.Vector2).set(w, h);
     this.cut = false;
@@ -506,9 +507,9 @@ export class World {
   frame(dt: number, still = false, lapse = dt) {
     const step = Math.min(dt, 1 / 20);
     this.time += step;
-    const { aspect } = this.camera;
+    const { aspect } = this.camera, least = Math.min(aspect, this.shape.least);
     this.hand.live = this.hand.down || this.touched ? 1 : Math.max(0, this.hand.live - step * 0.9);
-    const frame: Frame = { time: this.time, dt: step, aspect, portrait: aspect < 0.8, still, hand: { ray: this.ray.ray, live: this.hand.live }, pass: 0 };
+    const frame: Frame = { time: this.time, dt: step, aspect, least, portrait: aspect < 0.8, still, hand: { ray: this.ray.ray, live: this.hand.live }, pass: 0 };
     this.shared.uTime.value = this.time;
     let now = this.direct(frame, lapse);
     if (!now) return false;
@@ -539,12 +540,11 @@ export class World {
     this.hand.sx = lerp(this.hand.sx, this.hand.mx, ease);
     this.hand.sy = lerp(this.hand.sy, this.hand.my, ease);
     const az = THREE.MathUtils.degToRad(air.moonAz + this.hand.sx * 26 * air.hand);
-    const el = THREE.MathUtils.degToRad(lerp(-3, air.moonEl + this.hand.sy * 3 * air.hand, this.rise));
+    const el = THREE.MathUtils.degToRad(air.moonEl + this.hand.sy * 3 * air.hand);
     const dir = shared.uMoonDir.value as THREE.Vector3;
     aim(dir, az, el);
     aim(shared.uMoonAt.value as THREE.Vector3, az + THREE.MathUtils.degToRad(air.discAz), el + THREE.MathUtils.degToRad(air.discEl));
-    const up = smooth(0.02, 0.6, this.rise);
-    (shared.uMoonCol.value as THREE.Vector3).fromArray(air.moonTint).multiplyScalar(air.moonPower * up);
+    (shared.uMoonCol.value as THREE.Vector3).fromArray(air.moonTint).multiplyScalar(air.moonPower);
     (shared.uZenith.value as THREE.Vector3).fromArray(air.zenith);
     (shared.uHorizon.value as THREE.Vector3).fromArray(air.horizon);
     (shared.uAmbient.value as THREE.Vector3).fromArray(air.ambient);
@@ -588,12 +588,12 @@ export class World {
     camera.lookAt(pose.look[0], pose.look[1], pose.look[2]);
     camera.updateMatrixWorld();
     camera.updateProjectionMatrix();
-    // on a phone lying on its side the menu and the words take a large share: there everything is a little smaller, stands on the same lower edge and goes further aside
-    const lens = camera.projectionMatrix.elements, part = this.size.view / this.size.h, low = camera.aspect > 1 ? 1 - smooth(420, 600, this.size.view) : 0, fit = 1 - 0.13 * low;
+    // on a phone lying on its side the menu and the words take a large share: there everything is a little smaller, stands on the same lower edge and goes further aside. The opening is the same on every screen of a shape
+    const lens = camera.projectionMatrix.elements, part = this.size.view / this.size.h, low = id === "name" ? (this.shape.only === "low" ? 1 : 0) : camera.aspect > 1 ? 1 - smooth(420, 600, this.size.view) : 0, fit = 1 - 0.13 * low;
     lens[0] *= fit;
     lens[5] *= part * fit;
     lens[8] = -(pose.shift?.[0] ?? 0) * (1 + 0.2 * low);
-    lens[9] = (-(pose.shift?.[1] ?? 0) * part - (1 - part)) * fit + 1 - fit;
+    lens[9] = (1 - fit * (1 + (pose.shift?.[1] ?? 0))) * part - (1 - part);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     this.ray.setFromCamera(this.ndc.set(this.hand.x, this.hand.y), camera);
     this.ridge.carry.set(camera.position.x * 0.86, (camera.position.z - 36) * 0.86);
@@ -669,7 +669,7 @@ export class World {
       (u.uSource.value as THREE.Vector4).set(...(extra?.source ?? ([0, 0, 1, 0] as const)));
       (u.uFlow.value as THREE.Vector4).set(...(extra?.flow ?? ([0, 0, 2.6, 0] as const)));
       (u.uHand.value as THREE.Vector2).y = this.touched ? 1 : 0;
-      this.grains.uniforms.uGrains.value = air.grains * smooth(0.1, 0.8, this.rise);
+      this.grains.uniforms.uGrains.value = air.grains;
       if (step > 0) this.grains.step(this.renderer, step);
     }
     if (!keep) this.touched = false;
@@ -680,13 +680,15 @@ export class World {
     this.terrain.mesh.visible = !bare;
     // in weather this thick the mountains are the colour of the air. Left in, they would cut a shape out of the moon
     this.ridge.mesh.visible = air.fog < 0.034 && !stage.open;
+    // the opening looks at it from so far away that a broad screen would see past its ends
+    this.ridge.wide.value = id === "name" ? Math.max(1, Math.max(this.shape.most, camera.aspect) / 1.7) : 1;
     if (this.ridge.mesh.visible) this.ridge.render(this.renderer, dir);
     this.sky.update(camera, this.size.view * this.size.dpr);
     (this.sky.uniforms.uMoon.value as THREE.Vector4).x = THREE.MathUtils.degToRad(air.moonSize);
-    this.sky.uniforms.uHalo.value = air.halo * up;
+    this.sky.uniforms.uHalo.value = air.halo;
     this.sky.uniforms.uStars.value = air.stars;
     this.sky.uniforms.uClouds.value = air.clouds;
-    this.dust.uniforms.uDust.value = air.dust * up;
+    this.dust.uniforms.uDust.value = air.dust;
     this.dust.uniforms.uHaloGain.value = air.ring;
     const scale = (this.size.h * this.size.dpr * lens[5]) / 2;
     this.dust.uniforms.uScale.value = scale;
@@ -720,8 +722,8 @@ export class World {
 
   /** Screen position (0..1 from the top left) of every label the current stages own. */
   labels(out: (id: string, x: number, y: number, on: number) => void) {
-    const { a, ta, b, tb = 0, mix = 0 } = this.cue, { aspect } = this.camera;
-    const frame: Frame = { time: this.time, dt: 0, aspect, portrait: aspect < 0.8, still: false, pass: 0 };
+    const { a, ta, b, tb = 0, mix = 0 } = this.cue, { aspect } = this.camera, least = Math.min(aspect, this.shape.least);
+    const frame: Frame = { time: this.time, dt: 0, aspect, least, portrait: aspect < 0.8, still: false, pass: 0 };
     const each = (id: StageId, t: number, presence: number) => {
       const labels = this.stages.get(id)?.stage.labels?.(t, frame);
       if (!labels) return;

@@ -95,6 +95,8 @@ export type Frame = {
   time: number;
   dt: number;
   aspect: number;
+  /** The narrowest screen on which the opening looks the way it does on this one, width by height. */
+  least: number;
   portrait: boolean;
   still: boolean;
   /** Where the visitor points, as a ray into the world, and how lively they are, 0 to 1. */

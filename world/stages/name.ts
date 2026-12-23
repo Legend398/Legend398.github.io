@@ -5,24 +5,32 @@ import { clamp01, lerp, path, smooth } from "../types";
 /** The dot of the i is not carved. Someone is standing there with a lantern. */
 const I = { u: 0.2052, v: 0.3601 };
 /** Texture box on the ground: centre x, z, width, depth. Stretched away from the viewer the way road lettering is. */
-type Box = readonly [number, number, number, number];
-const WIDE: Box = [0, -2.5, 43, 43];
+export type Box = readonly [number, number, number, number];
+const WIDE: Box = [0, -2.5, 43, 56];
 
-type Shape = Pick<Frame, "portrait" | "aspect">;
-/** 0 on an upright screen as long as the phone itself, 1 on what a browser's toolbars leave of it. */
-const squat = (aspect: number) => clamp01((aspect - 0.462) / 0.13);
-/** Where the name lies. On a squat screen it is seen from lower down, further up the picture, and is drawn out longer to make up for that. */
-export const boxFor = ({ portrait, aspect }: Shape): Box => (portrait ? [0, -2, 24, 31 + 9 * squat(aspect)] : WIDE);
+export type Shape = Pick<Frame, "portrait" | "aspect">;
+/** The opening is the same for all screens of a shape, so all of this goes by the narrowest one. */
+type Set = Pick<Frame, "portrait" | "least">;
+/** 0 on an upright screen as long as the phone itself, 1 on what a browser's toolbars leave of it, more on a short one. */
+const squat = (least: number) => clamp01((least - 0.462) / 0.182) * 1.4 * (1 - smooth(0.66, 0.72, least));
+/** 1 on a tablet held upright. There the words stand in the sky, and the picture has the width of a small one. */
+const slab = (least: number) => smooth(0.66, 0.72, least);
+/** Where the name lies. It is seen from low down, so that there is room for the mountains and the moon, and is drawn out long to make up for that. */
+const boxFor = ({ portrait, least }: Set): Box => (portrait ? [0, -2 - 2.6 * squat(least), 24, 46 + 12 * squat(least)] : WIDE);
 
 /** Where the dot of the i belongs. */
 export const DOT = (box: Box) => [box[0] + (I.u - 0.5) * box[2], box[1] + (I.v - 0.5) * box[3]] as const;
 
-/** The first picture of the film, and the last. The camera stands as far back as the name needs to fit the screen. */
-export const first = ({ portrait, aspect }: Shape): Pose => {
-  const [back, above, down, fov] = portrait ? [48.5 * (0.462 / aspect) ** 0.85, lerp(23.1, 17.3, squat(aspect)), lerp(16.9, 15.4, squat(aspect)), 57] : [40.9 * Math.max(1, (1.5 / aspect) ** 0.9), 25.3, 12.95, 46];
-  const a = (above * Math.PI) / 180, b = (down * Math.PI) / 180, y = back * Math.sin(a), z = back * Math.cos(a);
+/** The name from the front: how far away, how high above the snow and how far down the camera looks, in degrees. */
+export const facing = (away: number, above: number, down: number, fov: number): Pose => {
+  const a = (above * Math.PI) / 180, b = (down * Math.PI) / 180, y = away * Math.sin(a), z = away * Math.cos(a);
   return { pos: [0, y, z], look: [0, y - 48 * Math.sin(b), z - 48 * Math.cos(b)], fov };
 };
+
+/** The first picture: the moon over the mountains, and the name in front of them. The camera stands as far back as the name needs to fit the screen, and as low as it takes to keep it clear of the words. */
+const first = ({ portrait, least }: Set) => (portrait ? facing(48.5 * (0.462 / least) ** 0.85 * lerp(1, 1.17, slab(least)), 15.6 - 3.7 * squat(least), lerp(9.4, 5, slab(least)), 57) : facing(40.9 * Math.max(1, (1.5 / least) ** 0.9), 17.5, 6.4, 46));
+/** Which way the moon is, in degrees to the right: above the mountains, and clear of the words wherever they stand. */
+const moonAt = ({ portrait, least }: Set) => (portrait ? lerp(6, 13, slab(least)) : Math.min(19, (Math.atan(0.215 * least) * 180) / Math.PI));
 
 /** The name, raised out of the snow. */
 export const NAME = /* glsl */ `
@@ -41,7 +49,7 @@ export function createNameStage(): Stage {
   const uniforms = { uName: { value: null as unknown }, uRect: { value: WIDE }, uRaise: { value: 0.95 } };
   let box = WIDE, trail = walkFrom(DOT(WIDE)), drawn: Box | null = null;
   /** The walker sets out from wherever the dot is on this screen. */
-  const fit = (frame: Shape) => {
+  const fit = (frame: Set) => {
     const now = boxFor(frame);
     if (now[3] !== box[3]) {
       box = now;
@@ -77,16 +85,18 @@ export function createNameStage(): Stage {
       const { portrait } = frame, at = fit(frame).at(walked(t)), [dx, dz] = DOT(box), high = first(frame);
       // down over the letters, until the light turns out to be a person
       const over: Pose = { pos: [dx + (portrait ? 0.6 : 3.4), 6.4, dz + 14.5], look: [dx + (portrait ? 0 : 1.6), 1.9, dz - 3], fov: 42 };
+      // on an upright screen the list of work takes two thirds of the height, and all of the walker stands below it
+      const away = portrait ? 12.6 : 6.4;
       const behind: Pose = {
-        pos: [at.x - at.fx * 6.4 + (portrait ? 0.2 : 0.9), 2.35, at.z - at.fz * 6.4 + 0.3], look: [at.x + at.fx * 4 + (portrait ? 0 : 0.4), 1.5, at.z + at.fz * 4], fov: 40,
-        shift: portrait ? [0, -0.2] : [0.40, -0.10], focus: [6.6, 4.5, 0.3],
+        pos: [at.x - at.fx * away + (portrait ? 0.2 : 0.9), portrait ? 3.4 : 2.35, at.z - at.fz * away + 0.3], look: [at.x + at.fx * 4 + (portrait ? 0 : 0.4), 1.5, at.z + at.fz * 4], fov: 40,
+        shift: portrait ? [0, -0.4] : [0.40, -0.10], focus: [away + 0.2, portrait ? 7 : 4.5, 0.3],
       };
       return path([[0.03, high], [0.36, over], [0.66, behind], [1, behind]], t);
     },
-    air: (t, { portrait, aspect }) => {
-      // the disc sits right on the ridge, wherever the camera is
-      const down = smooth(0.25, 0.65, t), high = 7 * (aspect - 0.462) - 2.1;
-      return { discAz: lerp(portrait ? 1.5 : -7.5, 0, down), discEl: lerp(portrait ? high : -2.9, 0, down), hand: lerp(1, 0.5, down), moonAz: lerp(portrait ? 7 : 17, 9, down), moonEl: lerp(7, 11, down), halo: 0.012, ring: 0.8, moonPower: 0.9, snow: lerp(0.05, 0.22, down), exposure: lerp(1, 0.84, down) };
+    air: (t, { portrait, least }) => {
+      // the first thing anybody sees: a large full moon, clear of the menu, close over the ridge
+      const down = smooth(0.25, 0.65, t), aside = portrait ? -1 : 2;
+      return { discAz: lerp(aside, 0, down), discEl: lerp(portrait ? 2 - 0.8 * Math.min(1, squat(least)) : -0.2, 0, down), moonSize: lerp(3.1, 2.1, down), hand: lerp(1, 0.5, down), moonAz: lerp(moonAt({ portrait, least }) - aside, 9, down), moonEl: lerp(7, 11, down), halo: 0.012, ring: 0.8, moonPower: 0.9, snow: lerp(0.05, 0.22, down), exposure: lerp(1, 0.84, down) };
     },
   };
   return stage;

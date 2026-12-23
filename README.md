@@ -50,6 +50,8 @@ The first line is needed once. `npm run verify` does everything below in one go:
 | `npm run verify:pages` | builds the site into `out/` and looks through it: links, pictures, page descriptions, facts that have to be there |
 | `npm run test:e2e` | builds the site and tests it in a browser, on the files in `out/` |
 
+`npm run pictures` photographs the first picture of the film for every shape of screen. It is needed when the first place or the words on the first screen change.
+
 `npm run preview:pages` shows `out/` at <http://127.0.0.1:3100> the way GitHub Pages will answer it. To test with a Chromium that is already on the machine, put its path in `CHROMIUM_PATH`.
 
 ## Put it online

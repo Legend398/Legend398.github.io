@@ -51,11 +51,12 @@ uniform vec2 uCarry;  // the range is far away, so it moves with the camera almo
 uniform sampler2D uRidge;
 uniform vec3 uSize;
 uniform vec3 uPlace; // z of near edge, base height
+uniform float uWide;  // drawn out sideways, for screens that would see past its ends
 out vec3 vP; out vec2 vUv;
 void main() {
   vUv = uv;
   float h = textureLod(uRidge, uv, 0.).r;
-  vP = vec3((uv.x - .5) * uSize.x + uCarry.x, uPlace.y + h * uSize.z, uPlace.x - uv.y * uSize.y + uCarry.y);
+  vP = vec3((uv.x - .5) * uSize.x * uWide + uCarry.x, uPlace.y + h * uSize.z, uPlace.x - uv.y * uSize.y + uCarry.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
 }
 `;
@@ -104,6 +105,7 @@ export class Ridge {
   private shadowPass: Pass;
   /** Where the range has been carried to, x and z. */
   readonly carry = new THREE.Vector2();
+  readonly wide = { value: 1 };
   private lastDir = new THREE.Vector3();
   private ready = false;
 
@@ -123,6 +125,7 @@ export class Ridge {
           ...shared,
           uSize,
           uCarry: { value: this.carry },
+          uWide: this.wide,
           uPlace: { value: new THREE.Vector3(RIDGE.near, RIDGE.base, 0) },
           uRidge: { value: this.data.texture },
           uRidgeShadow: { value: this.shadow.texture },

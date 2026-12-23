@@ -1,10 +1,11 @@
-import type { Keys } from "@/components/film/Pinned";
+import type { Keys, Play } from "@/components/film/Pinned";
 import type { Caption, Project } from "./portfolio";
 import type { Stretch } from "./walks";
 
 /**
  * What the film plays by itself at every stop of the home page. One swipe starts a scene, and then it runs at its own pace,
  * so nobody has to scroll their way through it and every line stays up for as long as it takes to read.
+ * Somebody who swipes on early sees the rest of it faster. `up` is the second at which there is nothing more to come: from then on they are not kept.
  */
 
 /** Reading calmly, from noticing a line to its last word, in seconds. */
@@ -36,12 +37,13 @@ export function going(stage: Project["stage"], pace: number, [from, to]: Stretch
   return keys;
 }
 
-export const beside = ({ stage }: Project): Keys => {
+/** The words of a project, over a picture that only drifts meanwhile. */
+export const beside = ({ stage }: Project): Play => {
   const { away, drift } = PACE[stage]!;
-  return [[0, 0], [away - 0.004, drift]];
+  return { keys: [[0, 0], [away - 0.004, drift]], up: 0 };
 };
 
-export function story({ stage, captions = [] }: Project): Keys {
+export function story({ stage, captions = [] }: Project): Play {
   const { away, pace } = PACE[stage]!, keys: [number, number][] = [[away + 0.002, 0]];
   const on = (t: number, least = 0) => {
     const [at, second] = keys[keys.length - 1], way = going(stage, pace, [at, t]), longer = Math.max(1, least / way[way.length - 1][1]);
@@ -52,18 +54,19 @@ export function story({ stage, captions = [] }: Project): Keys {
     on(line.to, reading(line.text));
   }
   on(REAL);
+  const [, up] = keys[keys.length - 1];
   on(1);
-  return keys;
+  return { keys, up };
 }
 
 export const ACTS = {
-  title: [[0, 0]],
-  work: [[0.05, 0], [0.5, 1.7], [0.8, 8]],
+  title: { keys: [[0, 0]] },
+  work: { keys: [[0.05, 0], [0.5, 1.7], [0.8, 8]], up: 1.7 },
   // the storm, then the face in it. It is clearest at 0.5
-  face: [[0, 0], [0.2, 3.3], [0.5, 6]],
+  face: { keys: [[0, 0], [0.2, 3.3], [0.5, 6]], up: 6 },
   // a light, and the way to it
-  window: [[0, 0], [0.7, 4.6]],
+  window: { keys: [[0, 0], [0.7, 4.6]] },
   // the places of the night from above, then the sun is up
-  above: [[0, 0], [0.42, 6.5]],
-  contact: [[0.425, 0], [0.79, 3.4], [1, 7]],
-} satisfies Record<string, Keys>;
+  above: { keys: [[0, 0], [0.42, 6.5]] },
+  contact: { keys: [[0.425, 0], [0.79, 3.4], [1, 7]] },
+} satisfies Record<string, Play>;

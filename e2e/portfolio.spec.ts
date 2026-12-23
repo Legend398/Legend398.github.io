@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { about, certificates, contact, credits, enlab, profile, projects, type Project } from "../lib/portfolio";
 import {
-  casePages, expect, expectNoSidewaysScroll, filmIs, forgive, hardToRead, linesOf, missingPictures, notIn, nowhere, openStills, openUnlit,
+  casePages, expect, expectNoSidewaysScroll, filmIs, finger, forgive, hardToRead, linesOf, missingPictures, notIn, nowhere, openStills, openUnlit,
   pages, pretendCard, printedOver, readThrough, scrollThrough, sizes, smallTargets, stayHere, stopsOf, tabThrough, test, watch,
 } from "./site";
 
@@ -79,6 +79,30 @@ for (const [name, open] of [["as stills", openStills], ["while the film loads", 
       page.getByRole("main").getByRole("link", { name: /^Resume/ }).first(),
     ]) await expect(part).toBeInViewport({ ratio: 1 });
   }
+});
+
+test("the moon over the mountains is there before the film, on every shape of screen", async ({ page }) => {
+  // not even the picture has to arrive for that. A very small one is written into the page
+  const [html] = await Promise.all([page.request.get("/").then((answer) => answer.text()), openUnlit(page, "/")]);
+  expect(html.match(/--stamp-(tall|wide):url\(data:image\/webp;base64,/g)).toHaveLength(2);
+  const picture = page.locator(".still.opens img"), taken = new Set<string>();
+  for (const [width, height] of [[360, 640], [390, 664], [390, 844], [412, 785], [844, 390], [802, 293], [768, 1024], [820, 1106], [800, 900], [1024, 768], [1097, 490], [1280, 720], [1440, 900], [1920, 950], [2560, 1080]]) {
+    await page.setViewportSize({ width, height });
+    const size = `${width} by ${height}`, look = () => picture.evaluate((image: HTMLImageElement) => {
+      const { x, y, right, bottom } = image.getBoundingClientRect(), there = image.complete && image.naturalWidth > 0 && image.checkVisibility({ opacityProperty: true });
+      return { fills: there && x <= 0 && y <= 0 && right >= innerWidth && bottom >= innerHeight, shown: ((right - x) / (bottom - y)) / (image.naturalWidth / image.naturalHeight), file: image.currentSrc };
+    });
+    await expect.poll(async () => (await look()).fills, `it fills ${size}`).toBe(true);
+    // as high as the film, with a little missing at the sides, or more on a phone that lies on its side. The browser may still be changing from one to the other
+    await expect.poll(async () => { const { shown } = await look(); return shown > (height > 480 ? 0.79 : 0.6) && shown < 1.01; }, `it is the one for ${size}`).toBe(true);
+    taken.add((await look()).file);
+  }
+  expect(taken.size, "a picture of its own for every shape").toBeGreaterThan(8);
+
+  // a case study opens in its own place, out of focus until the film is there, from edge to edge as well
+  await openUnlit(page, casePages[0]);
+  await page.setViewportSize({ width: 1920, height: 950 });
+  expect(await page.locator(".still.opens").evaluate((still) => { const { left, right, bottom } = still.getBoundingClientRect(); return left <= 0 && right >= document.documentElement.clientWidth && bottom >= innerHeight; }), "it fills the screen").toBe(true);
 });
 
 test("the resume link gives the PDF", async ({ page, request }) => {
@@ -254,7 +278,7 @@ for (const size of [...sizes, { width: 720, height: 450 }]) {
 }
 
 for (const [width, height, what] of [
-  [320, 568, "a small phone"], [390, 664, "a phone"], [844, 390, "a phone on its side"], [768, 1024, "a tablet"], [1280, 620, "a laptop"], [720, 450, "a laptop zoomed to 200 percent"],
+  [320, 568, "a small phone"], [390, 664, "a phone"], [844, 390, "a phone on its side"], [768, 1024, "a tablet"], [1280, 620, "a laptop"], [1097, 490, "a low window"], [720, 450, "a laptop zoomed to 200 percent"],
 ] as const) {
   test(`on ${what}, every line of the film can be seen whole, and none stands on another`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -264,7 +288,7 @@ for (const [width, height, what] of [
       // there the tools are not on the page but on the timber of the room
       const there = wordsFor(path).filter((sentence) => sentence !== about.tools);
       // and on a low screen the smaller projects are told about in their own places, not in the list
-      const short = height <= 480 ? projects.slice(1).map((project) => project.line) : [];
+      const short = height <= 550 ? projects.slice(1).map((project) => project.line) : [];
       expect.soft(notIn(shown, there.filter((sentence) => !short.includes(sentence))), `never up on ${path}`).toEqual([]);
       expect.soft(never, `never whole on ${path}`).toEqual([]);
       expect.soft(clashes, `on top of each other on ${path}`).toEqual([]);
@@ -272,6 +296,18 @@ for (const [width, height, what] of [
     }
   });
 }
+
+test("the whole list of work is there in a low window too", async ({ page }) => {
+  await openUnlit(page, "/");
+  const last = page.locator(".workList li").last(), bar = page.locator(".route");
+  for (const [width, height] of [[640, 360], [667, 375], [844, 390], [360, 520], [1097, 490], [1280, 540], [1280, 600]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => scrollTo(0, document.getElementById("work")!.getBoundingClientRect().top + scrollY));
+    const end = async () => { const [list, below] = [await last.boundingBox(), await bar.boundingBox()]; return below!.y - list!.y - list!.height; };
+    await expect.poll(end, `it ends above the bar at ${width} by ${height}`).toBeGreaterThanOrEqual(0);
+    await expect(last).toBeInViewport({ ratio: 1 });
+  }
+});
 
 test("everything to press is at least 44 px high and wide on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -313,13 +349,7 @@ test.describe("with a finger", () => {
   test("one swipe leads to the next stop, whether it is short or long", async ({ page }) => {
     for (const path of ["/", casePages[0]]) {
       await openUnlit(page, path);
-      const stops = await stopsOf(page), touch = await page.context().newCDPSession(page), here = () => page.evaluate(() => Math.round(scrollY));
-      const swipe = async (far: number) => {
-        const begun = Date.now() / 1000, at = (type: string, y: number, second: number) => touch.send("Input.dispatchTouchEvent", { type: type as "touchStart", timestamp: begun + second, touchPoints: type === "touchEnd" ? [] : [{ x: 195, y }] });
-        await at("touchStart", 520, 0);
-        for (let part = 1; part <= 6; part++) await at("touchMove", 520 - (far * part) / 6, part * 0.012);
-        await at("touchEnd", 0, 0.076);
-      };
+      const stops = await stopsOf(page), swipe = await finger(page), here = () => page.evaluate(() => Math.round(scrollY));
       for (const [i, far] of [120, 420, 120, 420].entries()) {
         await swipe(far);
         await expect.poll(here, `${path}: swipe ${i + 1}, ${far} px long`).toBe(stops[i + 1]);
@@ -452,7 +482,12 @@ test.describe("with reduced motion", () => {
     await page.goto("/");
     await filmIs(page, "ask");
     const play = page.getByRole("button", { name: "Play the moving version" });
-    await expect(play).toBeInViewport({ ratio: 1 });
+    for (const size of [sizes[1], sizes[3]]) {
+      await page.setViewportSize(size);
+      await expect(play).toBeInViewport({ ratio: 1 });
+      // and it lies on nothing else there is to press
+      for (const name of ["See the work", "Resume (PDF)"]) await page.getByRole("main").getByRole("link", { name }).first().click({ trial: true });
+    }
     await play.click();
     await filmIs(page, "on");
     await expect(play).toHaveCount(0);
